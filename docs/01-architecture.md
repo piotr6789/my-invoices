@@ -43,6 +43,6 @@ data/              (git-ignored) database, tokens, real exports, backups
 - **Background sync** as an in-process async task with a persisted sync log (no Celery).
 - **PDF**: WeasyPrint (HTML/CSS → PDF; needs system libs in the image) vs. ReportLab (pure Python,
   more code). Decision in Phase 3 (ADR).
-- **KSeF client**: own thin `httpx` client over the official spec vs. SDK (ADR-0003, Phase 4).
+- **KSeF client**: own thin `httpx` client over the official spec vs. SDK (ADR-0004, Phase 4).
 - **Windows host**: the deploy script must run under the runner on Windows (Git Bash or PowerShell
   variant); tested for control flow (ADR-0002).
