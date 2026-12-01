@@ -42,17 +42,18 @@ integration replace the prototype step by step.
 |---|---|---|
 | 0. Engineering foundation | Structure, tooling, Docker, CI/CD with auto-deploy, health, logs, metrics, `Money` | Done |
 | 1. Design system and prototype | Pastel-blue tokens, component gallery, charts, clickable screens | Done |
-| 2. Domain and calculation engine | Invoices, VAT, numbering, tax engine, booking revisions | Next |
-| 3. Persistence and invoicing | SQLite, contractors, invoice editor, PDF | Planned |
-| 4. KSeF integration | FA(3) XML, send, fetch cost invoices (against a fake client first) | Planned |
+| 2. Domain and calculation engine | Invoices, VAT, numbering, tax engine, booking revisions | Done |
+| 3. Persistence and invoicing | SQLite, contractors, invoice editor, PDF, demo mode | Done |
+| 4. KSeF integration | FA(3) XML, send, fetch cost invoices (against a fake client first) | Next |
 | 5. Month closing and booking | Close, book, re-book with diff, obligations | Planned |
 | 6. Reports | Monthly and yearly summaries | Planned |
 | 7. Monitoring | Prometheus, Grafana, Loki, web vitals | Planned |
 | 8. Polish and hardening | Accessibility, E2E tests, backups | Planned |
 | 9. Cutover and publication | Parallel run, production KSeF, going public | Planned |
 
-Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). The screens you see today
-run on clearly labelled sample data and sample tax rates.
+Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). Invoicing (contractors, editor,
+issuing, PDF) is real and persisted; the dashboard, costs, month closing and reports still show clearly
+labelled sample data and sample tax rates until their phases.
 
 ## The monthly ritual
 
@@ -146,6 +147,9 @@ make check                                # Linux / macOS
 
 # Run in Docker (dev project, http://localhost:8001)
 make docker-up
+
+# Try it with a synthetic year of invoices (separate demo database, never touches real data)
+MYINVOICES_DEMO_MODE=true uv run uvicorn --factory myinvoices.main:create_app
 ```
 
 Production runs from a separate folder (`.env`, `data/`, `backups/`) selected by `INVOICES_HOME`,

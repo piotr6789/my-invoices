@@ -19,7 +19,9 @@ NAV_ITEMS = (
 )
 
 
-def build_templates(version: str, ksef_env: str = "fake") -> Jinja2Templates:
+def build_templates(
+    version: str, ksef_env: str = "fake", *, demo_mode: bool = False
+) -> Jinja2Templates:
     templates = Jinja2Templates(directory=TEMPLATES_DIR)
     env = templates.env
     env.filters.update(
@@ -35,5 +37,6 @@ def build_templates(version: str, ksef_env: str = "fake") -> Jinja2Templates:
     env.globals["nav_items"] = NAV_ITEMS
     env.globals["app_version"] = version
     env.globals["ksef_env"] = ksef_env
+    env.globals["demo_mode"] = demo_mode
     env.globals["zip"] = zip
     return templates
