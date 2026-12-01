@@ -1,0 +1,62 @@
+name: Deploy
+
+# Continuous deployment to the owner's PC (ADR-0002). Runs only after a merge to main (or manually),
+# on a self-hosted Windows runner that connects out to GitHub, so no port is opened.
+# It must never be triggered by pull requests: that would run untrusted code on the owner's machine.
+# The production folder (.env, data/) comes from the repository variable INVOICES_HOME.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deployments at once; a newer push waits for the current one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test, build, health-gated swap, clean up
+    if: github.repository == 'piotr6789/my-invoices'
+    runs-on: [self-hosted, windows, my-invoices]
+    timeout-minutes: 30
+    env:
+      INVOICES_HOME: ${{ vars.INVOICES_HOME }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner inherits the environment of whatever started it; read PATH from the registry
+      # so Python, uv and Docker are found even if they were installed later.
+      - name: Load PATH from the registry
+        run: |
+          $paths = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+          $paths -split ";" | Where-Object { $_ } | Add-Content -Path $env:GITHUB_PATH -Encoding utf8
+
+      - name: Check production folder
+        run: |
+          if (-not $env:INVOICES_HOME) { throw "Repository variable INVOICES_HOME is not set" }
+          foreach ($p in ".env", "data") {
+            if (-not (Test-Path (Join-Path $env:INVOICES_HOME $p))) { throw "Missing $p in $env:INVOICES_HOME" }
+          }
+
+      - name: Run tests
+        working-directory: backend
+        run: |
+          uv sync --frozen
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Backs up data/, builds the SHA-tagged image, waits for the healthcheck, deletes old
+      # images on success and rolls back to the previous image on failure (scripts/deploy.py).
+      - name: Health-gated deploy with rollback
+        run: |
+          $ErrorActionPreference = "Continue"
+          py -3 scripts/deploy.py 2>&1 | Write-Host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
