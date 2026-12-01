@@ -119,6 +119,7 @@ class CostInvoiceRow(Base):
     xml: Mapped[bytes] = mapped_column(LargeBinary)
     first_seen_at: Mapped[datetime] = mapped_column(UtcDateTime())
     included_in_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    vat_deduction_percent: Mapped[Decimal | None] = mapped_column(DecimalText(10), nullable=True)
 
 
 class SyncStateRow(Base):
@@ -145,3 +146,88 @@ class SyncRunRow(Base):
     fetched: Mapped[int] = mapped_column(Integer, default=0)
     new: Mapped[int] = mapped_column(Integer, default=0)
     problems: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of messages
+
+
+class TaxSettingsRow(Base):
+    """Singleton row (id = 1): the tax conditions the owner configures."""
+
+    __tablename__ = "tax_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    income_tax_rate: Mapped[Decimal] = mapped_column(DecimalText(10), default=Decimal(12))
+    default_vat_deduction_percent: Mapped[Decimal] = mapped_column(
+        DecimalText(10), default=Decimal(100)
+    )
+
+
+class ZusEntryRow(Base):
+    """ZUS contributions valid from a month until the next entry."""
+
+    __tablename__ = "zus_entries"
+    __table_args__ = (UniqueConstraint("effective_year", "effective_month", name="uq_zus_from"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    effective_year: Mapped[int] = mapped_column(Integer)
+    effective_month: Mapped[int] = mapped_column(Integer)
+    social: Mapped[Decimal] = mapped_column(DecimalText(20))
+    health: Mapped[Decimal] = mapped_column(DecimalText(20))
+    labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
+
+
+class PayeeAccountRow(Base):
+    """Where each obligation is paid (stored only in the local database, never in git)."""
+
+    __tablename__ = "payee_accounts"
+
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    account: Mapped[str] = mapped_column(String(60))
+
+
+class DeductionRuleRow(Base):
+    """A default VAT deduction percentage for every invoice of one seller (by NIP)."""
+
+    __tablename__ = "deduction_rules"
+
+    seller_nip: Mapped[str] = mapped_column(String(20), primary_key=True)
+    percent: Mapped[Decimal] = mapped_column(DecimalText(10))
+    note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class MonthStateRow(Base):
+    """The owner's declaration that all invoices of a month are issued."""
+
+    __tablename__ = "month_states"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    month: Mapped[int] = mapped_column(Integer, primary_key=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+
+
+class BookingRevisionRow(Base):
+    """An immutable booking revision of a month (append-only)."""
+
+    __tablename__ = "booking_revisions"
+    __table_args__ = (UniqueConstraint("year", "month", "number", name="uq_revision"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    month: Mapped[int] = mapped_column(Integer)
+    number: Mapped[int] = mapped_column(Integer)
+    booked_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    invoice_numbers: Mapped[str] = mapped_column(Text)  # JSON list
+    cost_ids: Mapped[str] = mapped_column(Text)  # JSON list of KSeF numbers
+    obligations: Mapped[str] = mapped_column(Text)  # JSON list of obligations
+    fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class ObligationPaymentRow(Base):
+    """The "paid" marker of one obligation of a month."""
+
+    __tablename__ = "obligation_payments"
+    __table_args__ = (UniqueConstraint("year", "month", "kind", name="uq_payment"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))
+    paid_at: Mapped[datetime] = mapped_column(UtcDateTime())

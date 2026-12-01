@@ -127,31 +127,31 @@ def test_vat7_decreases_with_every_additional_cost(vats: list[Decimal]) -> None:
     assert previous.currency is Currency.PLN
 
 
-def test_the_owners_october_figures_from_infakt_are_reproduced() -> None:
-    """Revenue 31 546,00 net gives 3 785,52, which inFakt shows as 3 786,00 (whole zloty);
-    the ZUS contributions are the owner-entered ones with their grosze."""
+def test_the_advance_is_rounded_to_whole_zloty_and_zus_keeps_its_grosze() -> None:
+    """Like inFakt: an advance of 1 200,06 is shown as 1 200,00 and 1 200,54 as 1 201,00."""
     from myinvoices.domain.invoice import Invoice, InvoiceLine
     from myinvoices.domain.numbering import InvoiceNumber
     from myinvoices.domain.vat import VAT_23
     from tests.unit.domain_factories import contractor
 
-    def sale(sequence: int, hours: str, price: str) -> Invoice:
-        line = InvoiceLine("Usługa", Decimal(hours), "godz.", pln(price), VAT_23)
+    def sale(sequence: int, price: str) -> Invoice:
+        line = InvoiceLine("Usługa", Decimal(1), "szt.", pln(price), VAT_23)
         draft = Invoice(contractor(), OCT.last_day, OCT.last_day, 14, (line,))
         return draft.issue(InvoiceNumber(sequence, OCT))
 
-    invoices = [sale(1, "176", "120"), sale(2, "63", "102")]  # 21 120,00 + 6 426,00 = 27 546,00
-    extra = sale(3, "1", "4000")  # the flat item: 31 546,00 in total
     rules = TaxRules(
         Decimal(12),
         pln("0"),
-        zus_schedule=(ZusEntry(Period(2026, 10), pln("420.86"), pln("830.58"), pln("0")),),
+        zus_schedule=(ZusEntry(Period(2026, 10), pln("400.10"), pln("800.20"), pln("0")),),
     )
-    result = by_kind(LumpSumTaxEngine(rules).compute(OCT, [*invoices, extra], []))
-    assert result[ObligationKind.INCOME_TAX].amount == pln("3786")
-    zus = result[ObligationKind.ZUS]
-    assert zus.amount == pln("1251.44")
-    assert [p.amount for p in zus.parts] == [pln("420.86"), pln("830.58"), pln("0")]
+    engine = LumpSumTaxEngine(rules)
+    down = by_kind(engine.compute(OCT, [sale(1, "10000.50")], []))  # 12% = 1 200,06
+    up = by_kind(engine.compute(OCT, [sale(1, "10004.50")], []))  # 12% = 1 200,54
+    assert down[ObligationKind.INCOME_TAX].amount == pln("1200")
+    assert up[ObligationKind.INCOME_TAX].amount == pln("1201")
+    zus = down[ObligationKind.ZUS]
+    assert zus.amount == pln("1200.30")
+    assert [p.amount for p in zus.parts] == [pln("400.10"), pln("800.20"), pln("0")]
 
 
 def test_zus_follows_the_schedule_and_a_new_entry_applies_from_its_month() -> None:

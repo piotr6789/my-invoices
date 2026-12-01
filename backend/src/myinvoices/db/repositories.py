@@ -391,6 +391,7 @@ class CostRecord:
     xml: bytes
     first_seen_at: datetime
     included_in_revision: int | None
+    deduction_override: Decimal | None = None
 
 
 def _cost_from_row(row: CostInvoiceRow) -> CostRecord:
@@ -414,7 +415,14 @@ def _cost_from_row(row: CostInvoiceRow) -> CostRecord:
         invoice_type=row.invoice_type,
         groups=groups,
     )
-    return CostRecord(row.id, cost, row.xml, row.first_seen_at, row.included_in_revision)
+    return CostRecord(
+        row.id,
+        cost,
+        row.xml,
+        row.first_seen_at,
+        row.included_in_revision,
+        row.vat_deduction_percent,
+    )
 
 
 class CostRepository:
@@ -472,6 +480,26 @@ class CostRepository:
             select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == ksef_number)
         )
         return None if row is None else _cost_from_row(row)
+
+    def set_deduction(self, ksef_number: str, percent: Decimal | None) -> bool:
+        """Set (or with None clear) the VAT deduction override of one invoice; False if unknown."""
+        row = self.session.scalar(
+            select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == ksef_number)
+        )
+        if row is None:
+            return False
+        row.vat_deduction_percent = percent
+        self.session.flush()
+        return True
+
+    def mark_included(self, ksef_numbers: list[str], revision: int) -> None:
+        """Remember in which booking revision each invoice was last included."""
+        rows = self.session.scalars(
+            select(CostInvoiceRow).where(CostInvoiceRow.ksef_number.in_(ksef_numbers))
+        )
+        for row in rows:
+            row.included_in_revision = revision
+        self.session.flush()
 
     def count(self) -> int:
         return len(self.session.scalars(select(CostInvoiceRow.id)).all())
