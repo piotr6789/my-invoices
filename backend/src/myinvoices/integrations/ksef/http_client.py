@@ -45,6 +45,8 @@ BASE_URLS = {
 WINDOW_DAYS = 30  # query windows stay small: the span limit of a metadata query is not documented
 PAGE_SIZE = 50
 AUTH_POLL_ATTEMPTS = 30
+RATE_LIMIT_RETRIES = 3  # automatic retries after HTTP 429
+MAX_AUTOMATIC_WAIT = 120  # seconds; a longer Retry-After is reported instead of waited for
 SUCCESS_CODE = 200
 
 
@@ -111,20 +113,24 @@ class HttpKsefClient:
     def _request(
         self, method: str, path: str, *, bearer: str | None = None, **kwargs: Any
     ) -> httpx.Response:
-        wait = self._min_interval - (time.monotonic() - self._last_call)
-        if wait > 0:
-            self._sleep(wait)
         headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
-        try:
-            response = self._http.request(method, path, headers=headers, **kwargs)
-        except httpx.HTTPError as error:
-            raise KsefError(f"cannot reach KSeF: {type(error).__name__}") from error
-        finally:
-            self._last_call = time.monotonic()
-        if response.status_code == 429:
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            wait = self._min_interval - (time.monotonic() - self._last_call)
+            if wait > 0:
+                self._sleep(wait)
+            try:
+                response = self._http.request(method, path, headers=headers, **kwargs)
+            except httpx.HTTPError as error:
+                raise KsefError(f"cannot reach KSeF: {type(error).__name__}") from error
+            finally:
+                self._last_call = time.monotonic()
+            if response.status_code != 429:
+                return response
             retry_after = int(response.headers.get("Retry-After", "60") or 60)
-            raise KsefRateLimitedError(retry_after)
-        return response
+            if attempt == RATE_LIMIT_RETRIES or retry_after > MAX_AUTOMATIC_WAIT:
+                raise KsefRateLimitedError(retry_after)
+            self._sleep(retry_after)  # KSeF tells us how long to wait: honour it and try again
+        raise KsefRateLimitedError(60)  # pragma: no cover - the loop always returns or raises
 
     @staticmethod
     def _json(response: httpx.Response, what: str) -> dict[str, Any]:

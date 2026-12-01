@@ -203,6 +203,43 @@ def test_rate_limits_and_server_errors_are_translated() -> None:
         make(mock).fetch_purchase_invoices(None)
 
 
+def test_a_short_rate_limit_is_waited_out_and_retried() -> None:
+    mock = MockKsef()
+    mock.fail_with = ("/auth/challenge", 429)
+    mock.fail_times = 2
+    waits: list[float] = []
+    client = HttpKsefClient(
+        "test",
+        NIP,
+        TOKEN,
+        http=mock.client(),
+        clock=lambda: NOW,
+        sleep=waits.append,
+        min_interval=0,
+    )
+    client.fetch_purchase_invoices(NOW - timedelta(days=1))
+    assert waits.count(7) == 2  # Retry-After honoured twice, then it worked
+    assert [p for _, p in mock.calls].count("/auth/challenge") == 3
+
+
+def test_a_long_rate_limit_is_reported_instead_of_waited_for() -> None:
+    mock = MockKsef()
+    mock.fail_with = ("/auth/challenge", 429)
+    waits: list[float] = []
+    client = HttpKsefClient(
+        "test",
+        NIP,
+        TOKEN,
+        http=mock.client(),
+        clock=lambda: NOW,
+        sleep=waits.append,
+        min_interval=0,
+    )
+    with pytest.raises(KsefRateLimitedError):
+        client.fetch_purchase_invoices(None)
+    assert len(waits) == 3  # the retries were bounded
+
+
 def test_network_failures_are_reported_without_details() -> None:
     def broken(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("secret host details")

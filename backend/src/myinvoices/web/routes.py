@@ -30,7 +30,6 @@ router = APIRouter(include_in_schema=False)
 
 PeriodQuery = Annotated[str, Query(pattern="^(3M|6M|12M)$")]
 CostFilter = Annotated[str, Query(pattern="^(all|open)$")]
-MonthState = Annotated[str, Query(pattern="^(open|complete|booked|stale)$")]
 ReportView = Annotated[str, Query(pattern="^(year|month)$")]
 
 
@@ -82,28 +81,6 @@ async def dashboard_partial(
 ) -> HTMLResponse:
     await _latency(request)
     return _render(request, "partials/dashboard_content.html", **_dashboard_context(period))
-
-
-# ---- Month: closing, booking, obligations ------------------------------------------------------
-
-
-@router.get("/month", response_class=HTMLResponse)
-async def month(request: Request, state: MonthState = proto.DEFAULT_MONTH_STATE) -> HTMLResponse:
-    return _render(
-        request,
-        "pages/month.html",
-        active="month",
-        page_title="Miesiąc",
-        view=proto.build_month(state),
-    )
-
-
-@router.get("/partials/month", response_class=HTMLResponse)
-async def month_partial(
-    request: Request, state: MonthState = proto.DEFAULT_MONTH_STATE
-) -> HTMLResponse:
-    await _latency(request)
-    return _render(request, "partials/month_panel.html", view=proto.build_month(state))
 
 
 # ---- Reports -----------------------------------------------------------------------------------

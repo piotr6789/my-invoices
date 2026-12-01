@@ -106,7 +106,7 @@ def test_static_requests_are_not_logged_at_info(
 
 def test_invalid_query_values_are_rejected(client: TestClient) -> None:
     assert client.get("/?period=99X").status_code == 422
-    assert client.get("/month?state=nope").status_code == 422
+    assert client.get("/month?period=nope").status_code == 422
     assert client.get("/invoices?status=nope").status_code == 422
     assert client.get("/reports?view=nope").status_code == 422
 

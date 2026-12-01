@@ -11,8 +11,10 @@
 - **Phase 2 done (domain)**: pure, I/O-free `domain/` with `Period`, `InvoiceNumber`, `Nip`/`Contractor`, `Invoice` (per-rate VAT totals, issuing, template), `CostInvoice`, `amount_in_words`, `TaxEngine` + `LumpSumTaxEngine` (sample rules), immutable `BookingRevision` with idempotent booking and diff, `month_status`. Rules are tagged in `docs/03-calculations.md`; design in ADR-0005. 100% coverage on `domain/`, property tests for booking invariants. The prototype's editor now computes totals through the domain.
 - **Phase 3 done (persistence and invoicing)**: SQLite + Alembic (ADR-0006), contractors, seller settings, the real invoice editor (copy last month, live totals through the domain, issuing with numbering and snapshots), filterable list, detail page, PDF (ADR-0007) and a demo mode with its own database. In production the DB lives in `C:\projekty\my-invoices-prod\data`.
 - **Phase 4 mostly done (fake KSeF)**: official docs analysed, XSD vendored, FA(3) builder and parser, fake client, cost sync (start + button), send flow with status in the UI. Left, all needing the owner's go-ahead because they target real KSeF: the HTTP client (token auth, RSA/AES crypto), contract tests on recorded responses and opt-in live TEST tests.
-- **Next: finish Phase 4, then Phase 5** (KSeF against a fake client: FA(3) XML + XSD, send, fetch cost invoices at start and on demand).
-- Owner decisions on the calculations (2026-12-01): no rounding to full złoty, all obligation amounts are exact to the grosz; weekend-only due-date shifting accepted; invoice VAT is the sum of line VATs exactly like inFakt (verified with the owner's test invoice: 2 x 10,10 net at 23% -> VAT 4,64); the per-rate method stays available as an option.
+- **Phase 4 read-only KSeF verified live (2026-12-01)**: the HTTP client authenticates with the owner's token and downloads purchase invoices; the send path stays disabled.
+- **Phase 5 in progress**: domain, persistence (migration 0003), `MonthService`, the real month screen (complete, book, re-book with diff, deduction % per cost invoice, obligations with parts, payee-account copy buttons, paid markers, booking history), the dashboard "to pay" strip and the tax settings page (rate, ZUS schedule, accounts, per-seller deduction rules) are done. Left: roadmap tick and PR merge, then Phase 6.
+- **Phase 10 added (owner request)**: the calculation policy for ZUS, VAT-7 and the lump-sum tax is revisited with the owner after all other phases.
+- Owner decisions on the calculations (2026-12-01): first no rounding to full złoty, later superseded: the advance and VAT-7 are rounded to full złoty like inFakt, ZUS keeps its grosze (see `docs/03-calculations.md`); weekend-only due-date shifting accepted; invoice VAT is the sum of line VATs exactly like inFakt (verified with the owner's test invoice: 2 x 10,10 net at 23% -> VAT 4,64); the per-rate method stays available as an option.
 - Python base image moved to 3.15 (final 3.15.2 in Docker; local uv currently provides 3.15.0b4). Declared minimum stays `>=3.12`. Grafana bump deferred to Phase 7 (PR closed).
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
@@ -47,3 +49,10 @@
 - Audit history and PR refs for sensitive data; prefer publishing a fresh repo with squashed history.
 - Confirm LICENSE, add SECURITY.md, enable branch protection and "require approval for workflows".
 - Screenshots only from DEMO data.
+
+## Challenges log (Phase 5)
+
+- inFakt shows the lump-sum advance and VAT-7 in whole złoty, contradicting the earlier "no rounding" decision: the engine now rounds those two (configurable flags) and keeps ZUS to the grosz.
+- The inFakt VAT-7 of the sample month cannot be reproduced from the cost invoices with simple 50/100% rules: the deduction percentage is therefore configurable per invoice and per seller, and the question stays open (OPEN-QUESTIONS, Phase 10).
+- A deduction change after booking must trigger re-booking: the percentage is part of the booking fingerprint.
+- Decimal `normalize()` renders 50 as `5E+1`: form values use `format(x, "f")`.

@@ -89,7 +89,10 @@ def select_inputs(
 def fingerprint(invoices: Sequence[Invoice], costs: Sequence[CostInvoice]) -> str:
     """A stable hash of everything that influences the result: identities and amounts."""
     parts = [f"S|{i.number}|{_amount(i.totals.net)}|{_amount(i.totals.vat)}" for i in invoices]
-    parts += [f"C|{c.ksef_number}|{_amount(c.net)}|{_amount(c.vat)}" for c in costs]
+    parts += [
+        f"C|{c.ksef_number}|{_amount(c.net)}|{_amount(c.vat)}|{c.deduction_percent.normalize():f}"
+        for c in costs
+    ]
     return hashlib.sha256("\n".join(sorted(parts)).encode()).hexdigest()
 
 

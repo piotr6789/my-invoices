@@ -51,6 +51,7 @@ class MockKsef:
         self.truncated = False
         self.hwm = NOW
         self.fail_with: tuple[str, int] | None = None  # (path prefix, status)
+        self.fail_times: int | None = None  # fail only this many times, then recover
         self.reject_next_access_token = False
         self.decrypted_token: str | None = None
         self.sent_invoices: list[bytes] = []
@@ -87,7 +88,9 @@ class MockKsef:
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/v2")
         self.calls.append((request.method, path))
-        if self.fail_with and path.startswith(self.fail_with[0]):
+        if self.fail_with and path.startswith(self.fail_with[0]) and self.fail_times != 0:
+            if self.fail_times is not None:
+                self.fail_times -= 1
             status = self.fail_with[1]
             headers = {"Retry-After": "7"} if status == 429 else {}
             return httpx.Response(status, json={"status": {"description": "boom"}}, headers=headers)

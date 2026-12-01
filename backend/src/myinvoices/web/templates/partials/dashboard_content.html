@@ -22,18 +22,9 @@
     </section>
   </div>
 
-  <section aria-labelledby="h-deadlines">
-    <div class="card-head"><h2 id="h-deadlines">Do zapłaty za listopad</h2><a href="/month?state=booked">Szczegóły</a></div>
-    <div class="deadlines">
-      {% for o in view.deadlines %}
-      <a class="card deadline" href="/month?state=booked">
-        <div class="deadline-head"><span class="obligation-type">{{ o.title }}</span>
-          <span class="pill pill--{{ 'warn' if o.days_left <= 14 else 'primary' }}">za {{ o.days_left }} dni</span></div>
-        <strong class="obligation-amount num">{{ o.amount|money }}</strong>
-        <span class="muted">termin {{ o.due|date }}</span>
-      </a>
-      {% endfor %}
-    </div>
+  <section aria-labelledby="h-deadlines" hx-get="/partials/deadlines" hx-trigger="load" hx-swap="innerHTML">
+    <div class="card-head"><h2 id="h-deadlines">Do zapłaty</h2><a href="/month">Miesiąc</a></div>
+    <div class="deadlines" aria-hidden="true">{% for _ in range(3) %}<div class="card deadline"><span class="skeleton skeleton--line" style="width:5rem"></span><span class="skeleton" style="width:8rem;height:1.5rem"></span></div>{% endfor %}</div>
   </section>
 
   <section class="card" aria-labelledby="h-recent">

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import segmented %}
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Miesiąc: {{ view.data.title }}</h1>
+    <h1>Miesiąc: {{ period.label_pl|capitalize }}</h1>
     <p>Zamknięcie miesiąca, księgowanie i podatki do zapłaty</p>
   </div>
-  {{ segmented("Stan prototypu", (("open", "Otwarty"), ("complete", "Kompletny"), ("booked", "Zaksięgowany"), ("stale", "Nowa faktura")), view.state, "/partials/month", "#month-content", param="state", hx_indicator="#month") }}
+  <nav class="filters" aria-label="Wybór miesiąca">
+    <a class="btn" href="/month?period={{ previous_key }}" aria-label="Poprzedni miesiąc">←</a>
+    {% if not is_current %}<a class="btn" href="/month">Bieżący</a>{% endif %}
+    <a class="btn" href="/month?period={{ next_key }}" aria-label="Następny miesiąc">→</a>
+  </nav>
 </header>
 
 <div id="month" class="stateful">

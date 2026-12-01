@@ -32,11 +32,34 @@ OBLIGATION_ORDER = (ObligationKind.ZUS, ObligationKind.INCOME_TAX, ObligationKin
 
 
 @dataclass(frozen=True, slots=True)
+class ObligationPart:
+    """A line of an obligation's breakdown, e.g. the social part of the ZUS contribution."""
+
+    label: str
+    amount: Money
+
+
+@dataclass(frozen=True, slots=True)
+class ZusEntry:
+    """ZUS contributions valid from ``effective_from`` until the next entry (owner-entered)."""
+
+    effective_from: Period
+    social: Money
+    health: Money
+    labor_fund: Money = Money.zero(PLN)  # noqa: RUF009 - Money is immutable
+
+    @property
+    def total(self) -> Money:
+        return self.social + self.health + self.labor_fund
+
+
+@dataclass(frozen=True, slots=True)
 class Obligation:
     kind: ObligationKind
     amount: Money
     due_date: date
     payee_account: str | None = None
+    parts: tuple[ObligationPart, ...] = ()
 
     @property
     def payable(self) -> Money:
@@ -54,6 +77,9 @@ class TaxRules:
     zus_due_day: int = 20
     income_tax_due_day: int = 20
     vat7_due_day: int = 25
+    zus_schedule: tuple[ZusEntry, ...] = ()
+    round_income_tax: bool = True
+    round_vat: bool = True
     verified: bool = False
 
     def __post_init__(self) -> None:
@@ -64,6 +90,12 @@ class TaxRules:
         for day in (self.zus_due_day, self.income_tax_due_day, self.vat7_due_day):
             if not 1 <= day <= 28:
                 raise ValueError("due days must be between 1 and 28")
+
+
+def zus_entry_for(rules: TaxRules, period: Period) -> ZusEntry | None:
+    """The latest ZUS entry effective in ``period`` (None when no schedule applies)."""
+    applicable = [e for e in rules.zus_schedule if e.effective_from <= period]
+    return max(applicable, key=lambda e: e.effective_from, default=None)
 
 
 # Clearly labelled sample conditions, NOT the owner's real ones.
@@ -116,18 +148,35 @@ class LumpSumTaxEngine:
         rules = self.rules
         revenue = Money.sum((i.totals.net for i in invoices), PLN)
         output_vat = Money.sum((i.totals.vat for i in invoices), PLN)
-        input_vat = Money.sum((c.vat for c in costs), PLN) * rules.vat_deduction_percent / 100
+        input_vat = Money.sum((c.deductible_vat for c in costs), PLN)
 
-        income_tax = (revenue * rules.income_tax_rate / 100).rounded(2)
-        vat7 = (output_vat - input_vat).rounded(2)
+        # The advance and the VAT balance are rounded to full zloty, like inFakt does (verified for
+        # the advance on the owner's October figures); ZUS keeps its grosze.
+        income_tax = (revenue * rules.income_tax_rate / 100).rounded(
+            0 if rules.round_income_tax else 2
+        )
+        vat7 = (output_vat - input_vat).rounded(0 if rules.round_vat else 2)
+        zus = zus_entry_for(rules, period)
+        zus_amount = zus.total if zus else rules.zus_monthly.rounded(2)
         amounts = {
-            ObligationKind.ZUS: (rules.zus_monthly.rounded(2), rules.zus_due_day),
+            ObligationKind.ZUS: (zus_amount, rules.zus_due_day),
             ObligationKind.INCOME_TAX: (income_tax, rules.income_tax_due_day),
             ObligationKind.VAT7: (vat7, rules.vat7_due_day),
         }
+        parts: dict[ObligationKind, tuple[ObligationPart, ...]] = {}
+        if zus:
+            parts[ObligationKind.ZUS] = (
+                ObligationPart("Składki społeczne", zus.social),
+                ObligationPart("Składki zdrowotne", zus.health),
+                ObligationPart("Fundusz pracy", zus.labor_fund),
+            )
         return tuple(
             Obligation(
-                kind, amounts[kind][0], due_date(period, amounts[kind][1]), self._accounts.get(kind)
+                kind,
+                amounts[kind][0],
+                due_date(period, amounts[kind][1]),
+                self._accounts.get(kind),
+                parts.get(kind, ()),
             )
             for kind in OBLIGATION_ORDER
         )

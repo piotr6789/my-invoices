@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -13,8 +14,10 @@ from myinvoices.domain.tax import (
     Obligation,
     ObligationKind,
     TaxRules,
+    ZusEntry,
     due_date,
     next_business_day,
+    zus_entry_for,
 )
 from tests.unit.domain_factories import cost_invoice, issued_invoice, pln
 
@@ -31,8 +34,8 @@ def test_reference_month_amounts_are_computed_by_hand() -> None:
     engine = LumpSumTaxEngine(SAMPLE_RULES)
     result = by_kind(engine.compute(OCT, [issued_invoice(OCT)], [cost_invoice(OCT)]))
     assert result[ObligationKind.ZUS].amount == pln("2400")
-    assert result[ObligationKind.INCOME_TAX].amount == pln("3014.40")
-    assert result[ObligationKind.VAT7].amount == pln("5754.60")
+    assert result[ObligationKind.INCOME_TAX].amount == pln("3014")  # 3 014,40 rounded to full zloty
+    assert result[ObligationKind.VAT7].amount == pln("5755")  # 5 777,60 - 23,00 = 5 754,60 rounded
 
 
 def test_obligations_come_in_a_fixed_order_with_accounts_and_due_dates() -> None:
@@ -68,12 +71,13 @@ def test_negative_vat_balance_is_an_overpayment_not_a_payment() -> None:
     assert vat7.payable.is_zero()
 
 
-def test_vat_deduction_percentage_limits_input_vat() -> None:
-    rules = TaxRules(Decimal(12), pln("2400"), vat_deduction_percent=Decimal(50))
-    result = by_kind(
-        LumpSumTaxEngine(rules).compute(OCT, [issued_invoice(OCT)], [cost_invoice(OCT, vat="1000")])
-    )
-    assert result[ObligationKind.VAT7].amount == pln("5277.60")
+def test_each_cost_invoice_deducts_its_own_percentage_of_vat() -> None:
+    engine = LumpSumTaxEngine(SAMPLE_RULES)
+    big = cost_invoice(OCT, ksef="K1", net="2000", vat="1000")
+    half = replace(big, deduction_percent=Decimal(50))
+    full = cost_invoice(OCT, ksef="K2", net="100", vat="23")
+    vat7 = by_kind(engine.compute(OCT, [issued_invoice(OCT)], [half, full]))[ObligationKind.VAT7]
+    assert vat7.amount == pln("5255")  # 5 777,60 - 500 - 23 = 5 254,60 -> 5 255
 
 
 def test_rules_are_validated_and_sample_rules_are_flagged_unverified() -> None:
@@ -95,7 +99,7 @@ def test_payable_of_a_positive_amount_is_the_amount() -> None:
     st.decimals(min_value="0", max_value="500000", places=2),
     st.decimals(min_value="0", max_value="30", places=2),
 )
-def test_income_tax_is_monotonic_in_revenue_and_exact_to_the_grosz(
+def test_income_tax_is_monotonic_in_revenue_and_whole_zloty(
     revenue: Decimal, rate: Decimal
 ) -> None:
     rules = TaxRules(rate, pln("0"))
@@ -105,7 +109,7 @@ def test_income_tax_is_monotonic_in_revenue_and_exact_to_the_grosz(
     low = by_kind(engine.compute(OCT, [invoice], []))[ObligationKind.INCOME_TAX].amount
     high = by_kind(engine.compute(OCT, [bigger], []))[ObligationKind.INCOME_TAX].amount
     assert high.amount >= low.amount
-    assert low.amount == low.amount.quantize(Decimal("0.01"))
+    assert low.amount == low.amount.to_integral_value()
 
 
 @given(st.lists(st.decimals(min_value="0", max_value="1000", places=2), max_size=6))
@@ -121,3 +125,63 @@ def test_vat7_decreases_with_every_additional_cost(vats: list[Decimal]) -> None:
         previous = vat7
     assert previous is not None
     assert previous.currency is Currency.PLN
+
+
+def test_the_advance_is_rounded_to_whole_zloty_and_zus_keeps_its_grosze() -> None:
+    """Like inFakt: an advance of 1 200,06 is shown as 1 200,00 and 1 200,54 as 1 201,00."""
+    from myinvoices.domain.invoice import Invoice, InvoiceLine
+    from myinvoices.domain.numbering import InvoiceNumber
+    from myinvoices.domain.vat import VAT_23
+    from tests.unit.domain_factories import contractor
+
+    def sale(sequence: int, price: str) -> Invoice:
+        line = InvoiceLine("Usługa", Decimal(1), "szt.", pln(price), VAT_23)
+        draft = Invoice(contractor(), OCT.last_day, OCT.last_day, 14, (line,))
+        return draft.issue(InvoiceNumber(sequence, OCT))
+
+    rules = TaxRules(
+        Decimal(12),
+        pln("0"),
+        zus_schedule=(ZusEntry(Period(2026, 10), pln("400.10"), pln("800.20"), pln("0")),),
+    )
+    engine = LumpSumTaxEngine(rules)
+    down = by_kind(engine.compute(OCT, [sale(1, "10000.50")], []))  # 12% = 1 200,06
+    up = by_kind(engine.compute(OCT, [sale(1, "10004.50")], []))  # 12% = 1 200,54
+    assert down[ObligationKind.INCOME_TAX].amount == pln("1200")
+    assert up[ObligationKind.INCOME_TAX].amount == pln("1201")
+    zus = down[ObligationKind.ZUS]
+    assert zus.amount == pln("1200.30")
+    assert [p.amount for p in zus.parts] == [pln("400.10"), pln("800.20"), pln("0")]
+
+
+def test_zus_follows_the_schedule_and_a_new_entry_applies_from_its_month() -> None:
+    old = ZusEntry(Period(2026, 1), pln("400"), pln("800"))
+    new = ZusEntry(Period(2026, 12), pln("1000"), pln("900"), pln("30"))
+    rules = TaxRules(Decimal(12), pln("1"), zus_schedule=(new, old))
+    assert zus_entry_for(rules, Period(2025, 12)) is None
+    assert zus_entry_for(rules, Period(2026, 11)) == old
+    assert zus_entry_for(rules, Period(2026, 12)) == new
+    assert zus_entry_for(rules, Period(2027, 3)) == new
+    assert new.total == pln("1930")
+    engine = LumpSumTaxEngine(rules)
+    nov = by_kind(engine.compute(Period(2026, 11), [issued_invoice(Period(2026, 11))], []))
+    dec = by_kind(engine.compute(Period(2026, 12), [issued_invoice(Period(2026, 12))], []))
+    assert nov[ObligationKind.ZUS].amount == pln("1200")
+    assert dec[ObligationKind.ZUS].amount == pln("1930")
+    assert LumpSumTaxEngine(rules).compute(
+        Period(2025, 12), [issued_invoice(Period(2025, 12))], []
+    )[0].amount == pln("1")  # no entry yet: the fallback amount
+
+
+def test_rounding_can_be_switched_off_per_obligation() -> None:
+    rules = TaxRules(Decimal(12), pln("1"), round_income_tax=False, round_vat=False)
+    result = by_kind(LumpSumTaxEngine(rules).compute(OCT, [issued_invoice(OCT)], []))
+    assert result[ObligationKind.INCOME_TAX].amount == pln("3014.40")
+    assert result[ObligationKind.VAT7].amount == pln("5777.60")
+
+
+def test_cost_deduction_percent_is_validated_and_deducts_to_the_grosz() -> None:
+    with pytest.raises(ValueError, match="deduction percent"):
+        replace(cost_invoice(OCT), deduction_percent=Decimal(101))
+    odd = replace(cost_invoice(OCT, vat="23.01"), deduction_percent=Decimal(50))
+    assert odd.deductible_vat == pln("11.51")

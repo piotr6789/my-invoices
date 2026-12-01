@@ -9,9 +9,7 @@ from myinvoices.web import prototype_data as proto
 def test_dashboard_shows_kpis_chart_deadlines_and_recent_invoices(client: TestClient) -> None:
     html = client.get("/").text
     assert "Przychód netto" in html
-    assert "Do zapłaty za listopad" in html
-    assert html.count('class="card deadline"') == 3
-    assert "VAT-7" in html
+    assert 'hx-get="/partials/deadlines"' in html
     assert 'role="img"' in html
 
 
@@ -32,42 +30,6 @@ def test_dashboard_segmented_control_targets_the_content_and_skeleton(client: Te
     assert 'hx-indicator="#dashboard"' in html
     assert 'class="stateful"' in html
     assert "state-skeleton" in html
-
-
-@pytest.mark.parametrize(
-    ("state", "has_obligations", "button"),
-    [
-        ("open", False, "Wystaw fakturę"),
-        ("complete", False, "Zaksięguj miesiąc"),
-        ("booked", True, "Zaksięgowano (rewizja 1)"),
-        ("stale", True, "Zaksięguj ponownie"),
-    ],
-)
-def test_month_states(client: TestClient, state: str, has_obligations: bool, button: str) -> None:
-    html = client.get(f"/partials/month?state={state}").text
-    assert button in html
-    assert ("Do zapłaty</h2>" in html) is has_obligations
-    assert html.count('<li class="step"') == 3
-
-
-def test_open_month_cannot_be_booked(client: TestClient) -> None:
-    html = client.get("/partials/month?state=open").text
-    assert "disabled" in html
-
-
-def test_booked_month_lists_zus_ryczalt_and_vat7_with_accounts(client: TestClient) -> None:
-    html = client.get("/partials/month?state=booked").text
-    for title in ("ZUS", "Ryczałt", "VAT-7"):
-        assert f"{title}:" in html
-    assert html.count('class="copy-btn"') == 3
-    assert "Próbne stawki" in html
-
-
-def test_stale_month_shows_what_changes_after_rebooking(client: TestClient) -> None:
-    html = client.get("/partials/month?state=stale").text
-    assert "Co się zmieni po ponownym księgowaniu" in html
-    assert html.count('class="diff-row"') == 3
-    assert "Nowa faktura kosztowa" in html or "Pobrano nową fakturę kosztową" in html
 
 
 @pytest.mark.parametrize("view", ["year", "month"])
