@@ -118,10 +118,10 @@ class LumpSumTaxEngine:
         output_vat = Money.sum((i.totals.vat for i in invoices), PLN)
         input_vat = Money.sum((c.vat for c in costs), PLN) * rules.vat_deduction_percent / 100
 
-        income_tax = (revenue * rules.income_tax_rate / 100).rounded(0)
-        vat7 = (output_vat - input_vat).rounded(0)
+        income_tax = (revenue * rules.income_tax_rate / 100).rounded(2)
+        vat7 = (output_vat - input_vat).rounded(2)
         amounts = {
-            ObligationKind.ZUS: (rules.zus_monthly.rounded(0), rules.zus_due_day),
+            ObligationKind.ZUS: (rules.zus_monthly.rounded(2), rules.zus_due_day),
             ObligationKind.INCOME_TAX: (income_tax, rules.income_tax_due_day),
             ObligationKind.VAT7: (vat7, rules.vat7_due_day),
         }

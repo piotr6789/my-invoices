@@ -1,8 +1,9 @@
 """Sales invoices: lines, VAT totals per rate, issuing and the reusable template.
 
-Rounding rule (unverified, docs/03-calculations.md): line net = quantity x unit net price rounded
-half-up to the grosz; the VAT of an invoice is computed **per VAT rate on the summed net value** of
-that rate (not summed from line VATs), and gross = net + VAT.
+Rounding (docs/03-calculations.md): line net = quantity x unit net price rounded half-up to the
+grosz. The invoice VAT can be computed by two methods (:class:`VatMethod`) that may differ by a
+grosz or two on invoices with fractional line VAT; which one matches the owner's current tool is
+**unverified** and is selected per invoice. Gross = net + VAT in both.
 """
 
 from __future__ import annotations
@@ -25,6 +26,13 @@ PLN = Currency.PLN
 
 class InvoiceError(ValueError):
     """An invoice operation that is not allowed in the invoice's current state."""
+
+
+class VatMethod(StrEnum):
+    """How the invoice VAT is derived from its lines."""
+
+    PER_RATE_SUM = "per_rate_sum"  # VAT = rate x (sum of line nets of that rate), rounded once
+    SUM_OF_LINES = "sum_of_lines"  # VAT = sum of every line's own rounded VAT
 
 
 class InvoiceStatus(StrEnum):
@@ -86,13 +94,19 @@ class InvoiceTotals:
         return self.net + self.vat
 
 
-def compute_totals(lines: Sequence[InvoiceLine]) -> InvoiceTotals:
+def compute_totals(
+    lines: Sequence[InvoiceLine], method: VatMethod = VatMethod.PER_RATE_SUM
+) -> InvoiceTotals:
     """Net, VAT and gross per VAT rate and overall, rates ordered from highest to lowest."""
     nets: dict[VatRate, Money] = {}
+    line_vats: dict[VatRate, Money] = {}
     for line in lines:
         nets[line.vat_rate] = nets.get(line.vat_rate, Money.zero(PLN)) + line.net
+        line_vats[line.vat_rate] = line_vats.get(line.vat_rate, Money.zero(PLN)) + line.vat
     summaries = tuple(
-        RateSummary(rate, net, rate.on(net))
+        RateSummary(
+            rate, net, rate.on(net) if method is VatMethod.PER_RATE_SUM else line_vats[rate]
+        )
         for rate, net in sorted(nets.items(), key=lambda item: (-item[0].percent, item[0].label))
     )
     return InvoiceTotals(
@@ -112,6 +126,7 @@ class Invoice:
     number: InvoiceNumber | None = None
     status: InvoiceStatus = InvoiceStatus.DRAFT
     ksef_number: str | None = None
+    vat_method: VatMethod = VatMethod.PER_RATE_SUM
 
     def __post_init__(self) -> None:
         if self.payment_term_days < 0:
@@ -121,7 +136,7 @@ class Invoice:
 
     @property
     def totals(self) -> InvoiceTotals:
-        return compute_totals(self.lines)
+        return compute_totals(self.lines, self.vat_method)
 
     @property
     def due_date(self) -> date:
@@ -182,6 +197,7 @@ class InvoiceTemplate:
     contractor: Contractor
     lines: tuple[TemplateLine, ...]
     payment_term_days: int = 14
+    vat_method: VatMethod = VatMethod.PER_RATE_SUM
 
     @classmethod
     def from_invoice(cls, invoice: Invoice) -> InvoiceTemplate:
@@ -193,6 +209,7 @@ class InvoiceTemplate:
                 for ln in invoice.lines
             ),
             invoice.payment_term_days,
+            invoice.vat_method,
         )
 
     def create_draft(
@@ -219,4 +236,5 @@ class InvoiceTemplate:
             sale_date or issue_date,
             self.payment_term_days,
             lines,
+            vat_method=self.vat_method,
         )

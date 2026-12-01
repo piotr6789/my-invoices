@@ -47,7 +47,9 @@ def test_first_booking_creates_revision_one_with_obligations() -> None:
     assert result.changes == ()
     assert result.new_cost_ids == ("K1",)
     assert result.revision.obligation(ObligationKind.ZUS).amount == pln("2400")
-    assert total_payable(result.revision) == Decimal(2400 + 3014 + 5755)
+    assert total_payable(result.revision) == Decimal("2400.00") + Decimal("3014.40") + Decimal(
+        "5754.60"
+    )
 
 
 def test_booking_again_with_unchanged_inputs_is_idempotent() -> None:
