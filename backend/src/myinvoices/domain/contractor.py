@@ -33,7 +33,7 @@ class Nip:
 
     @classmethod
     def parse(cls, text: str) -> Nip:
-        """Accepts ``123-456-32-18``, ``PL 1234563218`` and similar spellings."""
+        """Accepts dashed, spaced and ``PL``-prefixed spellings of the ten digits."""
         cleaned = re.sub(r"[\s-]", "", text.upper())
         return cls(cleaned.removeprefix("PL"))
 
