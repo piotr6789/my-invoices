@@ -66,11 +66,11 @@ Goal: correct invoice and tax math, exhaustively tested, independent of framewor
 Goal: the full monthly invoice flow works locally: draft → issued, PDF generated.
 
 - [x] SQLAlchemy models + Alembic migrations (SQLite in `data/`), repository layer (ADR-0006)
-- [ ] Settings: seller profile (own data, local only), bank accounts, defaults (payment term, VAT)
-- [ ] Contractors CRUD (saved once, reused every month)
-- [ ] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →
+- [x] Settings: seller profile (own data, local only), bank accounts, defaults (payment term, VAT)
+- [x] Contractors CRUD (saved once, reused every month)
+- [x] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →
       live totals (HTMX) → issue (locks the invoice)
-- [ ] Issued invoices list with filters (month, contractor, status), detail view
+- [x] Issued invoices list with filters (month, contractor, status), detail view
 - [ ] PDF rendering with the same information as inFakt's but a cleaner own design, incl. KSeF QR slot
 - [ ] Demo seed (`DEMO_MODE`) with fully synthetic data and a visible banner
 

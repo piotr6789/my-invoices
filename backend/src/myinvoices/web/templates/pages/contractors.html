@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Kontrahenci</h1>
+    <p>Firmy, którym wystawiasz faktury. Dane wpisujesz raz.</p>
+  </div>
+  <a class="btn btn--primary" href="/contractors/new">Nowy kontrahent</a>
+</header>
+
+{% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<section class="card" aria-labelledby="h-list">
+  <h2 id="h-list" class="card-head">Lista</h2>
+  {% if items %}
+  <div class="table-wrap">
+    <table class="table table--rows">
+      <thead><tr><th>Nazwa</th><th>NIP</th><th>Adres</th><th></th></tr></thead>
+      <tbody>
+        {% for r in items %}
+        <tr>
+          <td class="cell-main">{{ r.contractor.name }}</td>
+          <td class="num">{{ r.contractor.nip }}</td>
+          <td>{{ r.contractor.address }}</td>
+          <td class="num-col"><a class="btn btn--ghost" href="/invoices/new?contractor={{ r.id }}">Wystaw fakturę</a> <a class="btn btn--ghost" href="/contractors/{{ r.id }}/edit">Edytuj</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><h2>Brak kontrahentów</h2><p>Dodaj pierwszą firmę, której wystawiasz faktury.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

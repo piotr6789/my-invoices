@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import status_pill %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ "Edycja faktury" if record else "Nowa faktura" }}</h1>
+    <p>Dane nabywcy są zapamiętane, zmieniasz tylko godziny i pozycje</p>
+  </div>
+  {{ status_pill("draft") }}
+</header>
+
+{% if errors %}
+<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% if not form.contractor_id %}
+<section class="card" aria-labelledby="h-choose">
+  <h2 id="h-choose" class="card-head">Wybierz nabywcę</h2>
+  {% if contractors %}
+  <form method="get" action="/invoices/new" class="form-grid">
+    <div class="field"><label for="contractor">Kontrahent</label>
+      <select id="contractor" class="input" name="contractor">{% for c in contractors %}<option value="{{ c.id }}">{{ c.contractor.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="go">&nbsp;</label><button id="go" class="btn btn--primary" type="submit">Dalej</button></div>
+  </form>
+  <p class="muted">Pozycje zostaną skopiowane z ostatniej faktury tego kontrahenta.</p>
+  {% else %}
+  <div class="empty-state"><h2>Najpierw dodaj kontrahenta</h2><p>Dane firmy wpisujesz raz, potem tylko wybierasz ją z listy.</p>
+    <a class="btn btn--primary" href="/contractors/new">Dodaj kontrahenta</a></div>
+  {% endif %}
+</section>
+{% else %}
+
+{% if seller_missing %}
+<div class="notice notice--info">Zanim wystawisz fakturę, uzupełnij <a href="/settings">dane sprzedawcy w ustawieniach</a>. Szkic możesz zapisać już teraz.</div>
+{% endif %}
+
+<form id="invoice-form" class="screen" method="post" action="{{ '/invoices/' ~ record.id if record else '/invoices' }}" autocomplete="off">
+  <input type="hidden" name="contractor_id" value="{{ form.contractor_id }}">
+  <section class="card" aria-labelledby="h-head">
+    <h2 id="h-head" class="card-head">Dane faktury</h2>
+    <div class="form-grid">
+      <div class="field"><label for="buyer">Nabywca</label><input id="buyer" class="input" value="{{ contractor.contractor.name if contractor else '' }}" readonly></div>
+      <div class="field"><label for="issue_date">Data wystawienia</label><input id="issue_date" class="input" name="issue_date" type="date" value="{{ form.issue_date }}" required></div>
+      <div class="field"><label for="sale_date">Data sprzedaży</label><input id="sale_date" class="input" name="sale_date" type="date" value="{{ form.sale_date }}" required></div>
+      <div class="field"><label for="term">Termin płatności (dni)</label><input id="term" class="input input--num" name="term" value="{{ form.term }}" inputmode="numeric"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-lines">
+    <h2 id="h-lines" class="card-head">Pozycje</h2>
+    <div id="lines" class="lines"
+         hx-post="/partials/invoice-totals" hx-trigger="input delay:150ms, change" hx-target="#totals" hx-swap="innerHTML" hx-include="#invoice-form">
+      <div class="line line--head" aria-hidden="true"><span>Nazwa</span><span>Ilość</span><span>Jm</span><span>Cena netto</span><span>VAT</span></div>
+      {% for row in form.rows %}{% set n = loop.index0 %}{% include "partials/invoice_line.html" %}{% endfor %}
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn--ghost" hx-get="/partials/invoice-line" hx-target="#lines" hx-swap="beforeend"
+              hx-vals='js:{n: document.querySelectorAll("#lines .line:not(.line--head)").length}'>Dodaj pozycję</button>
+    </div>
+    <div id="totals">{% include "partials/invoice_totals.html" %}</div>
+  </section>
+
+  <div class="actions">
+    <button type="submit" name="action" value="issue" class="btn btn--primary">Wystaw fakturę</button>
+    <button type="submit" name="action" value="save" class="btn">Zapisz szkic</button>
+    <a class="btn btn--ghost" href="/invoices">Anuluj</a>
+  </div>
+</form>
+
+{% if record %}
+<form method="post" action="/invoices/{{ record.id }}/delete" class="actions">
+  <button type="submit" class="btn btn--ghost">Usuń szkic</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

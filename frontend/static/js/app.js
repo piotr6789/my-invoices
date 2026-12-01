@@ -49,6 +49,12 @@
     }
   });
 
+  /* A server-side flash message (after a redirect) is shown as a toast once. */
+  document.addEventListener("DOMContentLoaded", function () {
+    var flash = document.body.getAttribute("data-flash");
+    if (flash) showToast(flash);
+  });
+
   /* Count-up for headline values on first load. The server-rendered text is restored at the end,
      so the final figure is always exactly what the server computed. */
   document.addEventListener("DOMContentLoaded", function () {

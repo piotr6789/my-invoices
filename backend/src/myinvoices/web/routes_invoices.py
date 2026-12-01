@@ -1,0 +1,296 @@
+"""Invoice list, editor, issuing and detail pages."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from myinvoices.db.repositories import InvoiceRecord
+from myinvoices.domain.period import Period
+from myinvoices.domain.vat import VAT_RATES
+from myinvoices.services.errors import ServiceError
+from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
+from myinvoices.services.settings import SettingsService
+from myinvoices.web.deps import DbSession, Today
+from myinvoices.web.forms import (
+    LineRow,
+    ParsedInvoiceForm,
+    format_price,
+    parse_invoice_form,
+    rows_from_form,
+    rows_from_input,
+    totals_from_rows,
+)
+from myinvoices.web.render import render
+
+router = APIRouter(include_in_schema=False)
+
+PeriodParam = Annotated[str, Query(pattern=r"^(\d{4}-\d{2})?$")]
+IdParam = Annotated[str, Query(pattern=r"^\d*$")]
+StatusParam = Annotated[str, Query(pattern="^(draft|issued)?$")]
+
+
+def _invoicing(request: Request, session: DbSession) -> InvoicingService:
+    return InvoicingService(session, request.app.state.clock)
+
+
+def _settings(request: Request, session: DbSession) -> SettingsService:
+    return SettingsService(session, request.app.state.clock)
+
+
+def _redirect(path: str, flash: str) -> RedirectResponse:
+    return RedirectResponse(f"{path}?flash={flash}", status_code=303)
+
+
+def _not_found(request: Request) -> HTMLResponse:
+    return render(
+        request,
+        "pages/not_found.html",
+        status_code=404,
+        active="invoices",
+        page_title="Nie znaleziono",
+    )
+
+
+# ---- list --------------------------------------------------------------------------------------
+
+
+def _list_context(
+    request: Request, session: DbSession, period: str, contractor: str, status: str
+) -> dict[str, Any]:
+    service = _invoicing(request, session)
+    records = service.search(
+        Period.parse(period) if period else None,
+        int(contractor) if contractor else None,
+        status or None,
+    )
+    return {
+        "items": records,
+        "months": service.months_with_invoices(),
+        "contractors": _settings(request, session).list_contractors(),
+        "selected_period": period,
+        "selected_contractor": contractor,
+        "selected_status": status,
+    }
+
+
+@router.get("/invoices", response_class=HTMLResponse)
+def invoices_page(
+    request: Request,
+    session: DbSession,
+    period: PeriodParam = "",
+    contractor: IdParam = "",
+    status: StatusParam = "",
+) -> HTMLResponse:
+    return render(
+        request,
+        "pages/invoices.html",
+        active="invoices",
+        page_title="Faktury",
+        **_list_context(request, session, period, contractor, status),
+    )
+
+
+@router.get("/partials/invoices", response_class=HTMLResponse)
+def invoices_partial(
+    request: Request,
+    session: DbSession,
+    period: PeriodParam = "",
+    contractor: IdParam = "",
+    status: StatusParam = "",
+) -> HTMLResponse:
+    return render(
+        request,
+        "partials/invoices_table.html",
+        **_list_context(request, session, period, contractor, status),
+    )
+
+
+# ---- editor ------------------------------------------------------------------------------------
+
+
+def _editor(
+    request: Request,
+    session: DbSession,
+    *,
+    form: ParsedInvoiceForm,
+    record: InvoiceRecord | None = None,
+    errors: list[str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    settings = _settings(request, session)
+    contractors = settings.list_contractors()
+    selected = next((c for c in contractors if str(c.id) == form.contractor_id), None)
+    return render(
+        request,
+        "pages/invoice_editor.html",
+        status_code=status_code,
+        active="invoices",
+        page_title="Edycja faktury" if record else "Nowa faktura",
+        form=form,
+        record=record,
+        errors=errors if errors is not None else form.errors,
+        contractors=contractors,
+        contractor=selected,
+        totals=totals_from_rows(form.rows),
+        vat_options=list(VAT_RATES),
+        seller_missing=settings.seller() is None,
+    )
+
+
+def _form_from_input(data: InvoiceInput) -> ParsedInvoiceForm:
+    return ParsedInvoiceForm(
+        rows_from_input(data),
+        data,
+        issue_date=data.issue_date.isoformat(),
+        sale_date=data.sale_date.isoformat(),
+        term=str(data.payment_term_days),
+        contractor_id=str(data.contractor_id),
+    )
+
+
+def _input_from_record(record: InvoiceRecord) -> InvoiceInput:
+    invoice = record.invoice
+    return InvoiceInput(
+        record.contractor_id,
+        invoice.issue_date,
+        invoice.sale_date,
+        invoice.payment_term_days,
+        tuple(
+            LineInput(ln.name, ln.quantity, ln.unit, ln.unit_net.amount, ln.vat_rate.label)
+            for ln in invoice.lines
+        ),
+    )
+
+
+@router.get("/invoices/new", response_class=HTMLResponse)
+def invoice_new(
+    request: Request, session: DbSession, today: Today, contractor: IdParam = ""
+) -> HTMLResponse:
+    if not contractor:
+        return _editor(request, session, form=ParsedInvoiceForm([], None), errors=[])
+    try:
+        start = _invoicing(request, session).starting_point(int(contractor), today)
+    except ServiceError as error:
+        return _editor(
+            request,
+            session,
+            form=ParsedInvoiceForm([], None),
+            errors=error.messages,
+            status_code=404,
+        )
+    return _editor(request, session, form=_form_from_input(start), errors=[])
+
+
+async def _submitted(request: Request) -> tuple[ParsedInvoiceForm, str]:
+    raw = await request.form()
+    form = {k: str(v) for k, v in raw.items()}
+    return parse_invoice_form(form), form.get("action", "save")
+
+
+async def _save(
+    request: Request, session: DbSession, invoice_id: int | None
+) -> HTMLResponse | RedirectResponse:
+    parsed, action = await _submitted(request)
+    record = _invoicing(request, session).get(invoice_id) if invoice_id else None
+    if parsed.data is None:
+        return _editor(request, session, form=parsed, record=record, status_code=400)
+    service = _invoicing(request, session)
+    try:
+        saved = (
+            service.update_draft(invoice_id, parsed.data)
+            if invoice_id
+            else service.create_draft(parsed.data)
+        )
+        if action == "issue":
+            service.issue(saved.id)
+    except ServiceError as error:
+        session.rollback()
+        return _editor(
+            request, session, form=parsed, record=record, errors=error.messages, status_code=400
+        )
+    session.commit()  # visible before the browser follows the redirect
+    flash = "issued" if action == "issue" else "draft_saved"
+    return _redirect(f"/invoices/{saved.id}", flash)
+
+
+@router.post("/invoices", response_model=None)
+async def invoice_create(request: Request, session: DbSession) -> HTMLResponse | RedirectResponse:
+    return await _save(request, session, None)
+
+
+@router.get("/invoices/{invoice_id}", response_class=HTMLResponse)
+def invoice_detail(request: Request, session: DbSession, invoice_id: int) -> HTMLResponse:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    if record.invoice.is_issued:
+        return render(
+            request,
+            "pages/invoice_detail.html",
+            active="invoices",
+            page_title=f"Faktura {record.invoice.number}",
+            record=record,
+            invoice=record.invoice,
+            totals=record.invoice.totals,
+        )
+    return _editor(
+        request, session, form=_form_from_input(_input_from_record(record)), record=record
+    )
+
+
+@router.post("/invoices/{invoice_id}", response_model=None)
+async def invoice_update(
+    request: Request, session: DbSession, invoice_id: int
+) -> HTMLResponse | RedirectResponse:
+    if _invoicing(request, session).get(invoice_id) is None:
+        return _not_found(request)
+    return await _save(request, session, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/delete", response_model=None)
+def invoice_delete(
+    request: Request, session: DbSession, invoice_id: int
+) -> HTMLResponse | RedirectResponse:
+    service = _invoicing(request, session)
+    record = service.get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        service.delete_draft(invoice_id)
+    except ServiceError as error:
+        session.rollback()
+        return _editor(
+            request,
+            session,
+            form=_form_from_input(_input_from_record(record)),
+            record=record,
+            errors=error.messages,
+            status_code=400,
+        )
+    session.commit()
+    return _redirect("/invoices", "draft_deleted")
+
+
+# ---- editor partials ---------------------------------------------------------------------------
+
+
+@router.post("/partials/invoice-totals", response_class=HTMLResponse)
+async def invoice_totals(request: Request) -> HTMLResponse:
+    raw = await request.form()
+    rows = rows_from_form({k: str(v) for k, v in raw.items()})
+    return render(request, "partials/invoice_totals.html", totals=totals_from_rows(rows))
+
+
+@router.get("/partials/invoice-line", response_class=HTMLResponse)
+def invoice_line(request: Request, n: Annotated[int, Query(ge=0, le=49)]) -> HTMLResponse:
+    return render(
+        request,
+        "partials/invoice_line.html",
+        n=n,
+        row=LineRow(price=format_price(Decimal(0))),
+        vat_options=list(VAT_RATES),
+    )

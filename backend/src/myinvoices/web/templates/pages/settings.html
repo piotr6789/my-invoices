@@ -4,19 +4,31 @@
 <header class="page-header">
   <div>
     <h1>Ustawienia</h1>
-    <p>Dane sprzedawcy, konta i połączenie z KSeF</p>
+    <p>Dane sprzedawcy drukowane na każdej fakturze. Zostają tylko na Twoim komputerze.</p>
   </div>
-  {{ label_pill("Dane przykładowe") }}
+  {% if configured %}{{ label_pill("Uzupełnione") }}{% else %}<span class="pill pill--warn pill--dot">Do uzupełnienia</span>{% endif %}
 </header>
 
-<div class="screen">
+{% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form class="screen" method="post" action="/settings" autocomplete="off">
   <section class="card" aria-labelledby="h-seller">
     <h2 id="h-seller" class="card-head">Sprzedawca</h2>
     <div class="form-grid">
-      <div class="field"><label for="s-name">Nazwa</label><input id="s-name" class="input" value="Jan Przykładowy" readonly></div>
-      <div class="field"><label for="s-nip">NIP</label><input id="s-nip" class="input" value="000-000-00-00" readonly></div> {# privacy-ignore: placeholder #}
-      <div class="field"><label for="s-addr">Adres</label><input id="s-addr" class="input" value="ul. Przykładowa 1, 00-000 Miasto" readonly></div>
-      <div class="field"><label for="s-term">Domyślny termin płatności</label><input id="s-term" class="input" value="14 dni" readonly></div>
+      <div class="field"><label for="name">Nazwa</label><input id="name" class="input" name="name" value="{{ values.name }}" required></div>
+      <div class="field"><label for="nip">NIP</label><input id="nip" class="input" name="nip" value="{{ values.nip }}" inputmode="numeric" required></div>
+      <div class="field"><label for="address">Adres</label><input id="address" class="input" name="address" value="{{ values.address }}" required></div>
+      <div class="field"><label for="phone">Telefon</label><input id="phone" class="input" name="phone" value="{{ values.phone }}"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-bank">
+    <h2 id="h-bank" class="card-head">Rachunek bankowy</h2>
+    <div class="form-grid">
+      <div class="field"><label for="bank_name">Bank</label><input id="bank_name" class="input" name="bank_name" value="{{ values.bank_name }}"></div>
+      <div class="field"><label for="swift">SWIFT</label><input id="swift" class="input" name="swift" value="{{ values.swift }}"></div>
+      <div class="field"><label for="bank_account">Numer konta</label><input id="bank_account" class="input" name="bank_account" value="{{ values.bank_account }}" required></div>
+      <div class="field"><label for="payment_term_days">Domyślny termin płatności (dni)</label><input id="payment_term_days" class="input input--num" name="payment_term_days" value="{{ values.payment_term_days }}" inputmode="numeric"></div>
     </div>
   </section>
 
@@ -25,9 +37,6 @@
     <div class="notice notice--info">Tryb: <strong>{{ ksef_env }}</strong>. Nic nie jest wysyłane do prawdziwego KSeF; wysyłka zostanie włączona na ostatnim etapie projektu.</div>
   </section>
 
-  <section class="card empty-state" aria-labelledby="h-more">
-    <h2 id="h-more">Edycja ustawień pojawi się w kolejnych etapach</h2>
-    <p>Ten ekran jest podglądem układu.</p>
-  </section>
-</div>
+  <div class="actions"><button type="submit" class="btn btn--primary">Zapisz ustawienia</button></div>
+</form>
 {% endblock %}

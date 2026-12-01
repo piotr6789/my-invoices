@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import status_pill %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Faktura {{ invoice.number }}</h1>
+    <p>Wystawiona {{ invoice.issue_date|date }} · termin płatności {{ invoice.due_date|date }}</p>
+  </div>
+  <div class="filters">
+    {{ status_pill("issued") }}
+    <a class="btn" href="/invoices">Wróć do listy</a>
+  </div>
+</header>
+
+<div class="screen">
+  <section class="parties" aria-label="Strony">
+    <div class="card party">
+      <span class="party-label">Sprzedawca</span>
+      {% if invoice.seller %}
+      <strong>{{ invoice.seller.name }}</strong>
+      <span>{{ invoice.seller.address }}</span>
+      <span class="muted">NIP {{ invoice.seller.nip }}{% if invoice.seller.phone %} · tel. {{ invoice.seller.phone }}{% endif %}</span>
+      {% endif %}
+    </div>
+    <div class="card party">
+      <span class="party-label">Nabywca</span>
+      <strong>{{ invoice.contractor.name }}</strong>
+      <span>{{ invoice.contractor.address }}</span>
+      <span class="muted">NIP {{ invoice.contractor.nip }}</span>
+    </div>
+    <div class="card party">
+      <span class="party-label">Płatność</span>
+      <span>Przelew, termin {{ invoice.due_date|date }}</span>
+      {% if invoice.seller %}
+      <span>{{ invoice.seller.bank_name }}{% if invoice.seller.swift %} · SWIFT {{ invoice.seller.swift }}{% endif %}</span>
+      <span class="account"><span>{{ invoice.seller.bank_account }}</span><button type="button" class="copy-btn" data-copy="{{ invoice.seller.bank_account }}">Kopiuj</button></span>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-lines">
+    <h2 id="h-lines" class="card-head">Pozycje</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Lp.</th><th>Nazwa</th><th class="num-col">Ilość</th><th>Jm</th><th class="num-col">Cena netto</th><th class="num-col">Wartość netto</th><th>VAT</th><th class="num-col">Kwota VAT</th><th class="num-col">Brutto</th></tr></thead>
+        <tbody>
+          {% for ln in invoice.lines %}
+          <tr><td>{{ loop.index }}</td><td class="cell-main">{{ ln.name }}</td><td class="num-col num">{{ ln.quantity|num(0) if ln.quantity == ln.quantity.to_integral_value() else ln.quantity|num }}</td><td>{{ ln.unit }}</td><td class="num-col num">{{ ln.unit_net|money }}</td><td class="num-col num">{{ ln.net|money }}</td><td>{{ ln.vat_rate.label }}</td><td class="num-col num">{{ ln.vat|money }}</td><td class="num-col num">{{ ln.gross|money }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "partials/invoice_totals.html" %}
+    <p class="muted">Słownie: {{ invoice.total_in_words }}</p>
+  </section>
+</div>
+{% endblock %}

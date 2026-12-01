@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ "Edycja kontrahenta" if record else "Nowy kontrahent" }}</h1>
+    <p>Zmiany nie wpływają na faktury, które już wystawiłeś</p>
+  </div>
+</header>
+
+{% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form class="screen" method="post" action="{{ '/contractors/' ~ record.id if record else '/contractors' }}" autocomplete="off">
+  <section class="card" aria-labelledby="h-data">
+    <h2 id="h-data" class="card-head">Dane firmy</h2>
+    <div class="form-grid">
+      <div class="field"><label for="name">Nazwa</label><input id="name" class="input" name="name" value="{{ values.name }}" required></div>
+      <div class="field"><label for="nip">NIP</label><input id="nip" class="input" name="nip" value="{{ values.nip }}" inputmode="numeric" required></div>
+      <div class="field"><label for="address">Adres</label><input id="address" class="input" name="address" value="{{ values.address }}" required></div>
+    </div>
+  </section>
+  <div class="actions">
+    <button type="submit" class="btn btn--primary">Zapisz</button>
+    <a class="btn btn--ghost" href="/contractors">Anuluj</a>
+  </div>
+</form>
+
+{% if record %}
+<form method="post" action="/contractors/{{ record.id }}/delete" class="actions">
+  <button type="submit" class="btn btn--ghost">Usuń kontrahenta</button>
+</form>
+{% endif %}
+{% endblock %}

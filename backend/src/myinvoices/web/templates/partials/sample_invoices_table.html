@@ -1,0 +1,22 @@
+{% from "components/ui.html" import status_pill %}
+{% if items %}
+<div class="table-wrap">
+  <table class="table table--rows">
+    <thead><tr><th>Numer</th><th>Nabywca</th><th>Data</th><th class="num-col">Netto</th><th class="num-col">Brutto</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for i in items %}
+      <tr>
+        <td><div class="cell-main">{{ i.number }}</div>{% if i.ksef_ref %}<div class="cell-sub">KSeF …{{ i.ksef_ref[-7:] }}</div>{% endif %}</td>
+        <td>{{ i.buyer }}</td>
+        <td class="num">{{ i.issued|date }}<div class="cell-sub">termin {{ i.due|date }}</div></td>
+        <td class="num-col num">{{ i.net|money }}</td>
+        <td class="num-col num">{{ i.gross|money }}</td>
+        <td>{{ status_pill(i.status) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state"><h2>Brak faktur</h2><p>Nie ma jeszcze faktur w tym widoku.</p></div>
+{% endif %}

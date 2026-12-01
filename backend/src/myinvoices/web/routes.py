@@ -7,7 +7,7 @@ real services replace it.
 import asyncio
 import json
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
@@ -25,21 +25,18 @@ from myinvoices.web.design_gallery import (
     color_token_names,
     sample_value_series,
 )
+from myinvoices.web.render import render
 
 router = APIRouter(include_in_schema=False)
 
 PeriodQuery = Annotated[str, Query(pattern="^(3M|6M|12M)$")]
-InvoiceFilter = Annotated[str, Query(pattern="^(all|draft|sent|paid)$")]
 CostFilter = Annotated[str, Query(pattern="^(all|open)$")]
 MonthState = Annotated[str, Query(pattern="^(open|complete|booked|stale)$")]
 ReportView = Annotated[str, Query(pattern="^(year|month)$")]
 
 
-def _render(request: Request, template: str, **context: object) -> HTMLResponse:
-    response: HTMLResponse = request.app.state.templates.TemplateResponse(
-        request, template, context
-    )
-    return response
+def _render(request: Request, template: str, **context: Any) -> HTMLResponse:
+    return render(request, template, sample_data=True, **context)
 
 
 async def _latency(request: Request) -> None:
@@ -56,7 +53,7 @@ def _split_geometry(split: list[proto.SplitPart]) -> tuple[object, list[str]]:
 # ---- Dashboard ---------------------------------------------------------------------------------
 
 
-def _dashboard_context(period: str) -> dict[str, object]:
+def _dashboard_context(period: str) -> dict[str, Any]:
     view = proto.build_dashboard(period)
     geo, labels = _split_geometry(view.split)
     return {
@@ -86,78 +83,6 @@ async def dashboard_partial(
 ) -> HTMLResponse:
     await _latency(request)
     return _render(request, "partials/dashboard_content.html", **_dashboard_context(period))
-
-
-# ---- Invoices ----------------------------------------------------------------------------------
-
-
-@router.get("/invoices", response_class=HTMLResponse)
-async def invoices(request: Request, status: InvoiceFilter = "all") -> HTMLResponse:
-    return _render(
-        request,
-        "pages/invoices.html",
-        active="invoices",
-        page_title="Faktury",
-        filters=proto.INVOICE_FILTERS,
-        selected=status,
-        items=proto.filter_invoices(status),
-    )
-
-
-@router.get("/partials/invoices", response_class=HTMLResponse)
-async def invoices_partial(request: Request, status: InvoiceFilter = "all") -> HTMLResponse:
-    await _latency(request)
-    return _render(request, "partials/invoices_table.html", items=proto.filter_invoices(status))
-
-
-async def _lines_from_form(request: Request) -> list[proto.LineInput]:
-    form = await request.form()
-    lines: list[proto.LineInput] = []
-    index = 0
-    while f"name_{index}" in form:
-        lines.append(
-            proto.LineInput(
-                str(form.get(f"name_{index}", "")),
-                proto.parse_decimal(str(form.get(f"qty_{index}", "0"))),
-                proto.parse_decimal(str(form.get(f"price_{index}", "0"))),
-                str(form.get(f"vat_{index}", "23%")),
-            )
-        )
-        index += 1
-    return lines
-
-
-@router.get("/invoices/new", response_class=HTMLResponse)
-async def invoice_new(request: Request) -> HTMLResponse:
-    lines = list(proto.DEFAULT_LINES)
-    return _render(
-        request,
-        "pages/invoice_new.html",
-        active="invoices",
-        page_title="Nowa faktura",
-        buyers=proto.BUYERS,
-        lines=lines,
-        vat_options=list(proto.VAT_OPTIONS),
-        totals=proto.calculate_totals(lines),
-        today=proto.TODAY,
-    )
-
-
-@router.post("/partials/invoice-totals", response_class=HTMLResponse)
-async def invoice_totals(request: Request) -> HTMLResponse:
-    totals = proto.calculate_totals(await _lines_from_form(request))
-    return _render(request, "partials/invoice_totals.html", totals=totals)
-
-
-@router.get("/partials/invoice-line", response_class=HTMLResponse)
-async def invoice_line(request: Request, n: Annotated[int, Query(ge=0, le=50)]) -> HTMLResponse:
-    return _render(
-        request,
-        "partials/invoice_line.html",
-        n=n,
-        line=proto.LineInput("", proto.parse_decimal("1"), proto.parse_decimal("0"), "23%"),
-        vat_options=list(proto.VAT_OPTIONS),
-    )
 
 
 # ---- Costs (fetched from KSeF) -----------------------------------------------------------------
@@ -232,7 +157,7 @@ async def month_partial(
 # ---- Reports -----------------------------------------------------------------------------------
 
 
-def _report_context(view: str) -> dict[str, object]:
+def _report_context(view: str) -> dict[str, Any]:
     report = proto.build_report(view)
     geo, labels = _split_geometry(report.split)
     return {
@@ -262,12 +187,7 @@ async def reports_partial(request: Request, view: ReportView = "year") -> HTMLRe
     return _render(request, "partials/reports_content.html", **_report_context(view))
 
 
-# ---- Settings and design gallery ---------------------------------------------------------------
-
-
-@router.get("/settings", response_class=HTMLResponse)
-async def settings_page(request: Request) -> HTMLResponse:
-    return _render(request, "pages/settings.html", active="settings", page_title="Ustawienia")
+# ---- Design gallery ----------------------------------------------------------------------
 
 
 @router.get("/design", response_class=HTMLResponse)
