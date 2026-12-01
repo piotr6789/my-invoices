@@ -90,6 +90,8 @@ owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 - [ ] Invoice states: draft → issued → sending → accepted / rejected (with reason)
 - [ ] Fetch cost invoices: incremental sync (high-water mark), metadata query + XML download,
       parse FA(3) into `CostInvoice`, deduplicate by KSeF number
+      (parse namespace-aware; per-rate VAT, exempt amounts, gross-only lines, KSeF acceptance date; see
+      the sample findings in `docs/04-ksef.md`)
 - [ ] **Sync on app start** (background task, non-blocking, visible progress) + manual
       "Fetch from KSeF" button with loader and result toast ("3 new")
 - [ ] Rate-limit/backoff handling, sync log table, failures never lose data
