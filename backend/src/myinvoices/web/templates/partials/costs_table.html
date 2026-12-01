@@ -2,21 +2,21 @@
 {% if items %}
 <div class="table-wrap">
   <table class="table table--rows">
-    <thead><tr><th>Sprzedawca</th><th>Numer</th><th>Data</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Księgowanie</th></tr></thead>
+    <thead><tr><th>Sprzedawca</th><th>Numer</th><th>Otrzymana</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Księgowanie</th></tr></thead>
     <tbody>
-      {% for c in items %}
-      <tr{% if highlight_new and c.fetched_late %} class="row-new"{% endif %}>
-        <td class="cell-main">{{ c.seller }}</td>
-        <td>{{ c.number }}</td>
-        <td class="num">{{ c.issued|date }}</td>
+      {% for r in items %}{% set c = r.cost %}
+      <tr{% if new_numbers and c.ksef_number in new_numbers %} class="row-new"{% endif %}>
+        <td><div class="cell-main">{{ c.seller_name }}</div><div class="cell-sub">{% for g in c.groups %}{{ g.label }}{% if not loop.last %} · {% endif %}{% endfor %}</div></td>
+        <td>{{ c.number }}<div class="cell-sub">KSeF …{{ c.ksef_number[-7:] }}</div></td>
+        <td class="num">{{ c.acquired_on|date }}<div class="cell-sub">wystawiona {{ c.issue_date|date }}</div></td>
         <td class="num-col num">{{ c.net|money }}</td>
         <td class="num-col num">{{ c.vat|money }}</td>
-        <td>{{ included_pill(c.included) }}</td>
+        <td>{{ included_pill(r.included_in_revision is not none) }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% else %}
-<div class="empty-state"><h2>Wszystko uwzględnione</h2><p>Każda pobrana faktura kosztowa jest już w księgowaniu.</p></div>
+<div class="empty-state"><h2>Brak faktur kosztowych</h2><p>Faktury zakupu pojawią się tu po pobraniu z KSeF. Użyj przycisku „Pobierz z KSeF”.</p></div>
 {% endif %}

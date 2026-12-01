@@ -29,6 +29,7 @@ class SyncResult:
     new: int
     problems: tuple[str, ...] = ()
     trigger: str = "manual"
+    new_numbers: tuple[str, ...] = ()
 
 
 class CostSyncService:
@@ -50,7 +51,7 @@ class CostSyncService:
         except KsefError as error:
             return self._failed(started, state, trigger, f"KSeF niedostępny: {error}")
 
-        new = 0
+        new_numbers: list[str] = []
         problems: list[str] = []
         earliest_problem: datetime | None = None
         for invoice in received.invoices:
@@ -58,11 +59,11 @@ class CostSyncService:
                 cost = to_cost_invoice(parse_fa3(invoice.xml), invoice.ksef_number)
             except (Fa3ParseError, ValueError) as error:
                 problems.append(f"{invoice.ksef_number}: {error}")
-                if earliest_problem is None or invoice.acquired_at < earliest_problem:
-                    earliest_problem = invoice.acquired_at
+                if earliest_problem is None or invoice.storage_time < earliest_problem:
+                    earliest_problem = invoice.storage_time
                 continue
             if self.costs.add_if_new(cost, invoice.xml, started):
-                new += 1
+                new_numbers.append(cost.ksef_number)
 
         high_water_mark = received.high_water_mark or state.high_water_mark
         if earliest_problem is not None:
@@ -73,9 +74,24 @@ class CostSyncService:
         finished = self.clock()
         self.sync_state.save_state(SyncState(high_water_mark, finished, None))
         self.sync_state.add_run(
-            SyncRun(started, finished, "ok", trigger, len(received.invoices), new, tuple(problems))
+            SyncRun(
+                started,
+                finished,
+                "ok",
+                trigger,
+                len(received.invoices),
+                len(new_numbers),
+                tuple(problems),
+            )
         )
-        return SyncResult(True, len(received.invoices), new, tuple(problems), trigger)
+        return SyncResult(
+            True,
+            len(received.invoices),
+            len(new_numbers),
+            tuple(problems),
+            trigger,
+            tuple(new_numbers),
+        )
 
     def _failed(
         self, started: datetime, state: SyncState, trigger: str, message: str

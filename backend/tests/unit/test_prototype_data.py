@@ -63,7 +63,7 @@ def test_stale_month_exposes_previous_and_new_obligations() -> None:
 
 
 def test_the_prototype_never_embeds_real_looking_data() -> None:
-    texts = [i.buyer for i in proto.all_invoices()] + [
-        c.seller for c in proto.all_costs(with_late=True)
-    ]
-    assert all("Demo" in t or t in proto.BUYERS for t in texts)
+    sellers = [c.seller for m in proto.build_year() for c in m.costs]
+    buyers = [i.buyer for m in proto.build_year() for i in m.invoices]
+    assert all("Demo" in name for name in sellers)
+    assert all(name in proto.BUYERS for name in buyers)

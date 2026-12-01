@@ -1,7 +1,5 @@
 """Behavior of the prototype screens and their htmx partials."""
 
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,22 +32,6 @@ def test_dashboard_segmented_control_targets_the_content_and_skeleton(client: Te
     assert 'hx-indicator="#dashboard"' in html
     assert 'class="stateful"' in html
     assert "state-skeleton" in html
-
-
-def test_costs_fetch_brings_one_new_invoice_then_none_and_toasts(client: TestClient) -> None:
-    before = client.get("/partials/costs?filter=open").text
-    assert "Wszystko uwzględnione" in before
-
-    first = client.post("/partials/costs/fetch")
-    assert "FV/11/900" in first.text
-    assert 'class="row-new"' in first.text
-    assert json.loads(first.headers["hx-trigger"]) == {"toast": "Pobrano 1 nową fakturę z KSeF"}
-
-    second = client.post("/partials/costs/fetch")
-    assert 'class="row-new"' not in second.text
-    assert json.loads(second.headers["hx-trigger"])["toast"] == "Brak nowych faktur w KSeF"
-
-    assert "FV/11/900" in client.get("/partials/costs?filter=open").text
 
 
 @pytest.mark.parametrize(

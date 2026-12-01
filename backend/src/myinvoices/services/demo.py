@@ -9,12 +9,20 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from myinvoices.domain.contractor import Nip
+from myinvoices.domain.contractor import Contractor, Nip
+from myinvoices.domain.invoice import Invoice, InvoiceLine
+from myinvoices.domain.money import Currency, Money
+from myinvoices.domain.numbering import InvoiceNumber
+from myinvoices.domain.period import Period
+from myinvoices.domain.seller import SellerProfile
+from myinvoices.domain.vat import VAT_8, VAT_23, VatRate
+from myinvoices.integrations.ksef.fa3_builder import build_fa3_xml
+from myinvoices.integrations.ksef.fake import FakeKsefClient
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.settings import SettingsService
 
@@ -75,3 +83,48 @@ def seed_demo(session: Session, clock: Callable[[], datetime]) -> bool:
             )
             invoicing.issue(invoicing.create_draft(extra).id)
     return True
+
+
+_SUPPLIERS = (
+    # name, NIP prefix, line name, net price, VAT rate, issue day
+    ("Telekom Demo S.A.", "456789120", "Usługi telekomunikacyjne", "89.00", VAT_23, 3),
+    ("Cloud Demo Sp. z o.o.", "567891230", "Subskrypcja chmury", "240.00", VAT_23, 9),
+    ("Paliwo Demo S.A.", "678912340", "Paliwo", "150.00", VAT_8, 15),
+)
+
+
+def _purchase_invoice(
+    name: str, nip_prefix: str, line_name: str, price: str, rate: VatRate, day: date, sequence: int
+) -> bytes:
+    owner = Contractor(
+        "Jan Przykładowy", Nip(_nip("123456321")), "ul. Przykładowa 1, 00-000 Miasto"
+    )
+    supplier = SellerProfile(
+        name, Nip(_nip(nip_prefix)), "ul. Dostawcy 5, 00-003 Miasto", "", "Bank Demo S.A.", "",
+        _demo_account(),
+    )  # fmt: skip
+    line = InvoiceLine(line_name, Decimal(1), "szt.", Money(Decimal(price), Currency.PLN), rate)
+    draft = Invoice(owner, day, day, 14, (line,), seller=supplier)
+    issued = draft.issue(InvoiceNumber(sequence, Period.of(day)))
+    return build_fa3_xml(issued, created_at=datetime(day.year, day.month, day.day, 9, tzinfo=UTC))
+
+
+def seed_demo_inbox(client: FakeKsefClient) -> int:
+    """Deliver synthetic purchase invoices (three a month plus two purchases) to the fake KSeF.
+
+    One more November invoice arrives only on the second fetch, so the "late invoice" story of
+    the month closing can be shown. Returns the number of immediately available invoices.
+    """
+    delivered = 0
+    for month in range(1, LAST_DEMO_MONTH + 1):
+        for index, (name, prefix, line, price, rate, day) in enumerate(_SUPPLIERS, start=1):
+            issued_on = date(DEMO_YEAR, month, day)
+            xml = _purchase_invoice(name, prefix, line, price, rate, issued_on, month * 10 + index)
+            client.deliver(xml, datetime(DEMO_YEAR, month, day, 9, tzinfo=UTC))
+            delivered += 1
+    late_day = date(DEMO_YEAR, LAST_DEMO_MONTH, 27)
+    late = _purchase_invoice(
+        "Szkolenia Demo Sp. z o.o.", "789123450", "Szkolenie", "400.00", VAT_23, late_day, 900
+    )
+    client.deliver_after_fetches(late, datetime(DEMO_YEAR, LAST_DEMO_MONTH, 29, 9, tzinfo=UTC), 2)
+    return delivered

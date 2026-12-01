@@ -16,6 +16,8 @@ FLASH_MESSAGES = {
     "contractor_saved": "Kontrahent zapisany",
     "contractor_deleted": "Kontrahent usunięty",
     "settings_saved": "Ustawienia zapisane",
+    "ksef_sent": "Faktura wysłana do KSeF",
+    "ksef_refreshed": "Status z KSeF odświeżony",
 }
 
 

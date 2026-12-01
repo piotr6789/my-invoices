@@ -8,12 +8,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from myinvoices.db.repositories import InvoiceRecord
+from myinvoices.db.repositories import InvoiceRecord, InvoiceRepository
 from myinvoices.domain.period import Period
 from myinvoices.domain.vat import VAT_RATES
+from myinvoices.integrations.ksef.qr import verification_url
 from myinvoices.pdf.invoice_pdf import render_invoice_pdf
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
+from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.settings import SettingsService
 from myinvoices.web.deps import DbSession, Today
 from myinvoices.web.forms import (
@@ -40,6 +42,13 @@ def _invoicing(request: Request, session: DbSession) -> InvoicingService:
 
 def _settings(request: Request, session: DbSession) -> SettingsService:
     return SettingsService(session, request.app.state.clock)
+
+
+def _ksef(request: Request, session: DbSession) -> KsefSendService:
+    client = request.app.state.ksef_client
+    if client is None:
+        raise ServiceError("KSeF nie jest dostępny w tym trybie")
+    return KsefSendService(session, client, request.app.state.clock)
 
 
 def _redirect(path: str, flash: str) -> RedirectResponse:
@@ -223,21 +232,33 @@ async def invoice_create(request: Request, session: DbSession) -> HTMLResponse |
     return await _save(request, session, None)
 
 
+def _detail(
+    request: Request,
+    record: InvoiceRecord,
+    errors: list[str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return render(
+        request,
+        "pages/invoice_detail.html",
+        status_code=status_code,
+        active="invoices",
+        page_title=f"Faktura {record.invoice.number}",
+        record=record,
+        invoice=record.invoice,
+        totals=record.invoice.totals,
+        errors=errors or [],
+        ksef_available=request.app.state.ksef_client is not None,
+    )
+
+
 @router.get("/invoices/{invoice_id}", response_class=HTMLResponse)
 def invoice_detail(request: Request, session: DbSession, invoice_id: int) -> HTMLResponse:
     record = _invoicing(request, session).get(invoice_id)
     if record is None:
         return _not_found(request)
     if record.invoice.is_issued:
-        return render(
-            request,
-            "pages/invoice_detail.html",
-            active="invoices",
-            page_title=f"Faktura {record.invoice.number}",
-            record=record,
-            invoice=record.invoice,
-            totals=record.invoice.totals,
-        )
+        return _detail(request, record)
     return _editor(
         request, session, form=_form_from_input(_input_from_record(record)), record=record
     )
@@ -254,8 +275,15 @@ def invoice_pdf(request: Request, session: DbSession, invoice_id: int) -> Respon
             "Szkic nie ma jeszcze numeru: wystaw fakturę, aby pobrać PDF", status_code=409
         )
     filename = f"Faktura-{str(invoice.number).replace('/', '-')}.pdf"
+    environment = request.app.state.settings.ksef_env
+    xml = InvoiceRepository(session).ksef_xml(invoice_id)
+    qr_payload = None
+    if record.ksef.state == "accepted" and environment != "fake" and xml and invoice.seller:
+        qr_payload = verification_url(
+            environment, invoice.seller.nip.digits, invoice.issue_date, xml
+        )
     return Response(
-        render_invoice_pdf(invoice),
+        render_invoice_pdf(invoice, qr_payload=qr_payload),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
@@ -268,6 +296,38 @@ async def invoice_update(
     if _invoicing(request, session).get(invoice_id) is None:
         return _not_found(request)
     return await _save(request, session, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/ksef/send", response_model=None)
+def invoice_ksef_send(
+    request: Request, session: DbSession, invoice_id: int
+) -> HTMLResponse | RedirectResponse:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        _ksef(request, session).send(invoice_id)
+    except ServiceError as error:
+        session.rollback()
+        return _detail(request, record, error.messages, status_code=400)
+    session.commit()
+    return _redirect(f"/invoices/{invoice_id}", "ksef_sent")
+
+
+@router.post("/invoices/{invoice_id}/ksef/refresh", response_model=None)
+def invoice_ksef_refresh(
+    request: Request, session: DbSession, invoice_id: int
+) -> HTMLResponse | RedirectResponse:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        _ksef(request, session).refresh(invoice_id)
+    except ServiceError as error:
+        session.rollback()
+        return _detail(request, record, error.messages, status_code=400)
+    session.commit()
+    return _redirect(f"/invoices/{invoice_id}", "ksef_refreshed")
 
 
 @router.post("/invoices/{invoice_id}/delete", response_model=None)

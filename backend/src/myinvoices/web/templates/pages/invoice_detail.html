@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import status_pill %}
+{% from "components/ui.html" import status_pill, ksef_pill %}
 {% block content %}
 <header class="page-header">
   <div>
@@ -13,7 +13,30 @@
   </div>
 </header>
 
+{% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
 <div class="screen">
+  <section class="card" aria-labelledby="h-ksef">
+    <div class="card-head">
+      <h2 id="h-ksef">KSeF</h2>
+      {{ ksef_pill(record.ksef.state) }}
+    </div>
+    <dl class="obligation-meta">
+      <div><dt>Tryb</dt><dd>{{ ksef_env }}{% if ksef_env == "fake" %} (nic nie jest wysyłane){% endif %}</dd></div>
+      {% if invoice.ksef_number %}<div><dt>Numer KSeF</dt><dd class="num">{{ invoice.ksef_number }}</dd></div>{% endif %}
+      {% if record.ksef.reference %}<div><dt>Numer referencyjny</dt><dd class="num">{{ record.ksef.reference }}</dd></div>{% endif %}
+      {% if record.ksef.sent_at %}<div><dt>Wysłano</dt><dd>{{ record.ksef.sent_at.astimezone().strftime("%d.%m.%Y %H:%M") }}</dd></div>{% endif %}
+      {% if record.ksef.error %}<div><dt>Powód odrzucenia</dt><dd>{{ record.ksef.error }}</dd></div>{% endif %}
+    </dl>
+    <div class="actions">
+      {% if record.ksef.state in ("none", "rejected") and ksef_available %}
+      <form method="post" action="/invoices/{{ record.id }}/ksef/send"><button type="submit" class="btn btn--primary">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</button></form>
+      {% elif record.ksef.state == "pending" %}
+      <form method="post" action="/invoices/{{ record.id }}/ksef/refresh"><button type="submit" class="btn">Sprawdź status</button></form>
+      {% endif %}
+    </div>
+  </section>
+
   <section class="parties" aria-label="Strony">
     <div class="card party">
       <span class="party-label">Sprzedawca</span>

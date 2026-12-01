@@ -43,19 +43,30 @@ class SubmissionStatus:
 
 @dataclass(frozen=True, slots=True)
 class ReceivedInvoice:
-    """A purchase invoice delivered by KSeF: its number, receipt moment and the XML document."""
+    """A purchase invoice delivered by KSeF.
+
+    ``acquired_at`` is when the KSeF number was assigned (the date of receipt, which decides the
+    accounting month). ``stored_at`` is when KSeF stored it permanently; it drives incremental
+    fetching and can be later than ``acquired_at`` (an invoice that appears after a sync already
+    passed its receipt date). It defaults to ``acquired_at``.
+    """
 
     ksef_number: str
     acquired_at: datetime
     xml: bytes
+    stored_at: datetime | None = None
+
+    @property
+    def storage_time(self) -> datetime:
+        return self.stored_at or self.acquired_at
 
 
 @dataclass(frozen=True, slots=True)
 class FetchResult:
     """Invoices received since a point in time plus the new high water mark.
 
-    Everything with a permanent-storage date up to ``high_water_mark`` is complete, so the next
-    fetch can start there (docs/04-ksef.md).
+    Everything with a permanent-storage date before ``high_water_mark`` is complete, so the next
+    fetch starts there, inclusively; duplicates are removed by KSeF number (docs/04-ksef.md).
     """
 
     invoices: list[ReceivedInvoice] = field(default_factory=list)
@@ -72,5 +83,5 @@ class KsefClient(Protocol):
     def get_submission_status(self, reference: str) -> SubmissionStatus: ...
 
     def fetch_purchase_invoices(self, since: datetime | None) -> FetchResult:
-        """Purchase invoices (we are the buyer) received after ``since`` (all when None)."""
+        """Purchase invoices (we are the buyer) stored since ``since``, inclusive (all if None)."""
         ...

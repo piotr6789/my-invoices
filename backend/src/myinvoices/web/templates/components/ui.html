@@ -19,6 +19,13 @@
 {% if included %}<span class="pill pill--gain">W księgowaniu</span>{% else %}<span class="pill pill--warn pill--dot">Nieuwzględniona</span>{% endif %}
 {%- endmacro %}
 
+{% macro ksef_pill(state) -%}
+{% if state == "accepted" %}<span class="pill pill--gain pill--dot">Przyjęta przez KSeF</span>
+{%- elif state == "pending" %}<span class="pill pill--warn pill--dot pill--pulse">KSeF: przetwarzanie</span>
+{%- elif state == "rejected" %}<span class="pill pill--loss pill--dot">Odrzucona przez KSeF</span>
+{%- else %}<span class="pill pill--flat">Nie wysłano do KSeF</span>{% endif %}
+{%- endmacro %}
+
 {% macro badge(text, tone=1) -%}
 <span class="badge" data-tone="{{ tone }}" aria-hidden="true">{{ text[:4] }}</span>
 {%- endmacro %}
