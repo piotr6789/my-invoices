@@ -58,8 +58,9 @@ If a decision changes, add a new ADR in `docs/adr/` instead of silently divergin
   owner supplies the real rules, use clearly labelled sample rates. Never present tax output as
   filing advice: it is an estimate for the owner's own control.
 - KSeF: **the owner does not want anything actually sent to KSeF until the final stage.** Default is
-  `KSEF_ENV=fake` (`FakeKsefClient`). Do not call the real TEST environment either without the
-  owner's explicit go-ahead for that step. Sending to **PRODUCTION** is irreversible and legally
+  `KSEF_ENV=fake` (`FakeKsefClient`). The TEST environment (synthetic data only, fictional NIP, own
+  test token from `scripts/ksef_test_setup.py`) was approved by the owner on 2026-12-01; sending is enabled
+  there with `MYINVOICES_KSEF_ALLOW_SEND=true` and refused by the factory for DEMO and PROD. Sending to **PRODUCTION** is irreversible and legally
   binding: explicit config (`KSEF_ENV=prod`), visible UI indicator, confirmation step, last phase only. Never guess API details: read the
   official docs, record findings in `docs/04-ksef.md` with confidence level.
 - Idempotency: fetching cost invoices twice never creates duplicates (key = KSeF reference number).

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
         default=None, description="KSeF token; only ever in the local .env, never logged"
     )
     ksef_nip: str | None = Field(default=None, description="NIP used as the KSeF context")
+    ksef_allow_send: bool = Field(
+        default=False,
+        description="Allow sending invoices; honoured on the TEST environment only (never PROD)",
+    )
     ksef_sync_on_start: bool = Field(
         default=True, description="Fetch purchase invoices from KSeF once when the app starts"
     )

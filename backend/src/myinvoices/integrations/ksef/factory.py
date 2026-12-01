@@ -1,8 +1,10 @@
 """Choosing the KSeF client from configuration.
 
 ``fake`` (default) never leaves the process. ``test``, ``demo`` and ``prod`` build the HTTP client
-and need both a token and the context NIP; the client is **read-only**: sending is never enabled
-here (the owner wants nothing sent to KSeF until the final stage, CLAUDE.md and ADR-0004).
+and need both a token and the context NIP. The client is **read-only** unless sending is
+explicitly enabled, and that is only possible on the TEST environment (synthetic data): asking for
+it on DEMO or PRODUCTION is refused. Sending to PRODUCTION stays disabled until the owner decides
+otherwise after the tax calculations are calibrated (CLAUDE.md, ADR-0004).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ def build_ksef_client(
     *,
     token: str | None = None,
     nip: str | None = None,
+    allow_send: bool = False,
 ) -> KsefClient:
     if environment == "fake":
         return FakeKsefClient(clock)
@@ -34,4 +37,8 @@ def build_ksef_client(
         raise KsefEnvironmentNotEnabledError(
             f"KSeF environment {environment!r} needs MYINVOICES_KSEF_TOKEN and MYINVOICES_KSEF_NIP"
         )
-    return HttpKsefClient(environment, nip, token, clock=clock, allow_send=False)
+    if allow_send and environment != "test":
+        raise KsefEnvironmentNotEnabledError(
+            f"sending is only allowed on the TEST environment, not on {environment!r}"
+        )
+    return HttpKsefClient(environment, nip, token, clock=clock, allow_send=allow_send)
