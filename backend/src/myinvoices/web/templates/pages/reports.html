@@ -9,7 +9,10 @@
   <div class="filters">
     <a class="btn" href="/reports?view={{ view }}&year={{ year - 1 }}" aria-label="Poprzedni rok">← {{ year - 1 }}</a>
     <a class="btn" href="/reports?view={{ view }}&year={{ year + 1 }}" aria-label="Następny rok">{{ year + 1 }} →</a>
-    <a class="btn" href="/reports/export.csv?year={{ year }}" download>Eksport CSV</a>
+    <a class="btn" href="/reports/export.csv?year={{ year }}" download>Raport CSV</a>
+    <a class="btn" href="/reports/export.pdf?year={{ year }}" download>Raport PDF</a>
+    <a class="btn" href="/export/invoices.csv?year={{ year }}" download>Faktury CSV</a>
+    <a class="btn" href="/export/costs.csv?year={{ year }}" download>Koszty CSV</a>
     {{ segmented("Zakres", views, view, "/partials/reports", "#reports-content", param=segment_param, hx_indicator="#reports") }}
   </div>
 </header>
