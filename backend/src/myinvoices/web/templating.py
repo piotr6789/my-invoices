@@ -11,6 +11,7 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 NAV_ITEMS = (
     {"key": "dashboard", "label": "Pulpit", "href": "/", "icon": "i-grid"},
     {"key": "invoices", "label": "Faktury", "href": "/invoices", "icon": "i-file"},
+    {"key": "contractors", "label": "Kontrahenci", "href": "/contractors", "icon": "i-users"},
     {"key": "costs", "label": "Koszty", "href": "/costs", "icon": "i-inbox"},
     {"key": "month", "label": "Miesiąc", "href": "/month", "icon": "i-calendar"},
     {"key": "reports", "label": "Raporty", "href": "/reports", "icon": "i-chart"},

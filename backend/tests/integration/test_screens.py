@@ -36,57 +36,6 @@ def test_dashboard_segmented_control_targets_the_content_and_skeleton(client: Te
     assert "state-skeleton" in html
 
 
-@pytest.mark.parametrize("status", ["all", "draft", "sent", "paid"])
-def test_invoice_filter_returns_only_matching_rows(client: TestClient, status: str) -> None:
-    html = client.get(f"/partials/invoices?status={status}").text
-    expected = len(proto.filter_invoices(status))
-    if expected == 0:
-        assert "Brak faktur" in html
-    else:
-        assert html.count("<tr>") - 1 == expected  # minus the header row
-
-
-def test_new_invoice_form_has_prefilled_lines_and_live_totals_wiring(client: TestClient) -> None:
-    html = client.get("/invoices/new").text
-    assert 'name="name_0"' in html
-    assert 'name="name_1"' in html
-    assert 'hx-post="/partials/invoice-totals"' in html
-    assert "Do zapłaty" in html
-
-
-def test_invoice_totals_are_computed_from_the_form(client: TestClient) -> None:
-    form = {
-        "name_0": "Rozwój",
-        "qty_0": "176",
-        "price_0": "120,00",
-        "vat_0": "23%",
-        "name_1": "Dyżury",
-        "qty_1": "1",
-        "price_1": "4 000,00",
-        "vat_1": "23%",
-    }
-    html = client.post("/partials/invoice-totals", data=form).text
-    assert "25" + "\N{NO-BREAK SPACE}" + "120,00" in html  # net total
-    assert "5" + "\N{NO-BREAK SPACE}" + "777,60" in html  # VAT 23%
-    assert "30" + "\N{NO-BREAK SPACE}" + "897,60" in html  # gross
-
-
-def test_invoice_totals_group_by_vat_rate_and_survive_garbage(client: TestClient) -> None:
-    form = {
-        "name_0": "A", "qty_0": "abc", "price_0": "", "vat_0": "23%",
-        "name_1": "B", "qty_1": "2", "price_1": "100", "vat_1": "8%",
-    }  # fmt: skip
-    html = client.post("/partials/invoice-totals", data=form).text
-    assert "VAT 8%" in html
-    assert "16,00" in html
-
-
-def test_new_line_partial_uses_the_requested_index(client: TestClient) -> None:
-    html = client.get("/partials/invoice-line?n=7").text
-    assert 'name="name_7"' in html
-    assert client.get("/partials/invoice-line?n=999").status_code == 422
-
-
 def test_costs_fetch_brings_one_new_invoice_then_none_and_toasts(client: TestClient) -> None:
     before = client.get("/partials/costs?filter=open").text
     assert "Wszystko uwzględnione" in before
@@ -149,14 +98,3 @@ def test_reports_partial_renders_both_views(client: TestClient, view: str) -> No
 def test_settings_states_the_ksef_mode(client: TestClient) -> None:
     html = client.get("/settings").text
     assert "<strong>fake</strong>" in html
-
-
-def test_editor_totals_match_infakt_for_fractional_line_vat(client: TestClient) -> None:
-    form = {
-        "name_0": "A", "qty_0": "1", "price_0": "10,10", "vat_0": "23%",
-        "name_1": "B", "qty_1": "1", "price_1": "10,10", "vat_1": "23%",
-    }  # fmt: skip
-    html = client.post("/partials/invoice-totals", data=form).text
-    assert "4,64" in html  # inFakt: 2 x 2,32, not 4,65
-    assert "24,84" in html
-    assert "20,20" in html

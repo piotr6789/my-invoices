@@ -9,14 +9,12 @@ persistence (Phase 3) replace it. All arithmetic is ``Decimal`` and internally c
 from __future__ import annotations
 
 import calendar
-import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from myinvoices.domain.invoice import InvoiceLine, compute_totals
 from myinvoices.domain.money import Currency, Money
-from myinvoices.domain.vat import VAT_0, VAT_5, VAT_8, VAT_23, VatRate
+from myinvoices.domain.vat import VAT_23
 
 TODAY = date(2026, 12, 1)  # the prototype's "now": November 2026 is the month being closed
 YEAR = 2026
@@ -48,25 +46,11 @@ DASHBOARD_PERIODS = (("3M", "3M"), ("6M", "6M"), ("12M", "Rok"))
 DEFAULT_PERIOD = "6M"
 PERIOD_MONTHS = {"3M": 3, "6M": 6, "12M": 11}  # the year has 11 closed months at TODAY
 
-INVOICE_FILTERS = (
-    ("all", "Wszystkie"),
-    ("draft", "Szkice"),
-    ("sent", "Wysłane"),
-    ("paid", "Opłacone"),
-)
 COST_FILTERS = (("all", "Wszystkie"), ("open", "Nieuwzględnione"))
 REPORT_VIEWS = (("year", "Rok"), ("month", "Miesiąc"))
 
 MONTH_STATES = ("open", "complete", "booked", "stale")
 DEFAULT_MONTH_STATE = "complete"
-
-VAT_OPTIONS: dict[str, VatRate] = {
-    "23%": VAT_23,
-    "8%": VAT_8,
-    "5%": VAT_5,
-    "0%": VAT_0,
-    "zw": VatRate("zw", Decimal(0)),
-}
 
 
 def pln(value: Decimal | int | str) -> Money:
@@ -356,11 +340,6 @@ def all_invoices() -> list[InvoiceRow]:
     return [i for m in reversed(build_year()) for i in reversed(m.invoices)]
 
 
-def filter_invoices(status: str) -> list[InvoiceRow]:
-    items = all_invoices()
-    return items if status == "all" else [i for i in items if i.status == status]
-
-
 def all_costs(*, with_late: bool) -> list[CostRow]:
     items = [c for m in build_year() for c in m.costs]
     if with_late:
@@ -449,64 +428,3 @@ def build_report(view: str) -> ReportView:
         split=split,
         selected=year[-1],
     )
-
-
-# ---- Invoice editor ----------------------------------------------------------------------------
-
-_NUMBER = re.compile(r"[^\d,.\-]")
-
-
-def parse_decimal(text: str) -> Decimal:
-    """Lenient parser for typed numbers: ``1 234,5`` and ``1234.5`` both work; garbage is 0."""
-    cleaned = _NUMBER.sub("", "".join(text.split())).replace(",", ".")
-    try:
-        return Decimal(cleaned)
-    except ArithmeticError:
-        return Decimal(0)
-
-
-@dataclass(frozen=True)
-class LineInput:
-    name: str
-    quantity: Decimal
-    unit_net: Decimal
-    vat_label: str
-    unit: str = ""
-
-    @property
-    def vat_rate(self) -> VatRate:
-        return VAT_OPTIONS.get(self.vat_label, VAT_23)
-
-    @property
-    def net(self) -> Money:
-        return (pln(self.quantity) * self.unit_net).rounded(2)
-
-    @property
-    def vat(self) -> Money:
-        return self.vat_rate.on(self.net)
-
-
-@dataclass(frozen=True)
-class Totals:
-    net: Money
-    vat: Money
-    gross: Money
-    by_rate: list[tuple[str, Money, Money]]
-
-
-def calculate_totals(lines: list[LineInput]) -> Totals:
-    """Totals through the real domain math; lines that are not valid yet (qty 0) are skipped."""
-    valid = [
-        InvoiceLine(line.name or "-", line.quantity, line.unit, pln(line.unit_net), line.vat_rate)
-        for line in lines
-        if line.quantity > 0 and line.unit_net >= 0
-    ]
-    totals = compute_totals(valid)
-    by_rate = [(s.vat_rate.label, s.net, s.vat) for s in totals.by_rate]
-    return Totals(totals.net, totals.vat, totals.gross, by_rate)
-
-
-DEFAULT_LINES = (
-    LineInput("Rozwój oprogramowania", Decimal(168), Decimal(130), "23%", "godz."),
-    LineInput("Dyżury programistyczne", Decimal(1), Decimal(3500), "23%", "szt."),
-)

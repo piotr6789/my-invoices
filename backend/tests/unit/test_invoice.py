@@ -55,6 +55,7 @@ def test_reference_invoice_totals_match_the_sample() -> None:
     assert totals.gross == pln("30897.60")
     assert len(totals.by_rate) == 1
     assert totals.by_rate[0].net == pln("25120.00")
+    assert totals.by_rate[0].gross == pln("30897.60")
 
 
 def test_line_amounts_round_half_up_to_the_grosz() -> None:

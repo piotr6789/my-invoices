@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 import structlog
 from fastapi import FastAPI
@@ -14,6 +15,7 @@ from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
 from myinvoices.web import routes as web_routes
+from myinvoices.web import routes_contractors, routes_invoices
 from myinvoices.web.static_files import VersionedStaticFiles
 from myinvoices.web.templating import build_templates
 
@@ -51,10 +53,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.metrics = metrics
     app.state.templates = build_templates(settings.version, settings.ksef_env)
+    app.state.clock = lambda: datetime.now().astimezone()
     app.state.late_cost_fetched = False  # prototype state for the KSeF fetch demo
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(ObservabilityMiddleware, metrics=metrics)
     app.include_router(health.router)
+    app.include_router(routes_invoices.router)
+    app.include_router(routes_contractors.router)
     app.include_router(web_routes.router)
     app.mount("/static", VersionedStaticFiles(directory=settings.static_dir), name="static")
     return app

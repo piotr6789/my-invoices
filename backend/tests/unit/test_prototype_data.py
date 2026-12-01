@@ -62,31 +62,6 @@ def test_stale_month_exposes_previous_and_new_obligations() -> None:
     assert proto.build_month("open").obligations == []
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [("1 234,5", "1234.5"), ("1234.5", "1234.5"), ("abc", "0"), ("", "0"), ("-3,25", "-3.25")],
-)
-def test_parse_decimal_is_lenient(text: str, expected: str) -> None:
-    assert proto.parse_decimal(text) == Decimal(expected)
-
-
-def test_totals_match_the_sample_invoice_from_the_requirements() -> None:
-    lines = [
-        proto.LineInput("Rozwój", Decimal(176), Decimal(120), "23%"),
-        proto.LineInput("Dyżury", Decimal(1), Decimal(4000), "23%"),
-    ]
-    totals = proto.calculate_totals(lines)
-    assert totals.net == Money.of("25120.00", Currency.PLN)
-    assert totals.vat == Money.of("5777.60", Currency.PLN)
-    assert totals.gross == Money.of("30897.60", Currency.PLN)
-    assert len(totals.by_rate) == 1
-
-
-def test_unknown_vat_label_falls_back_to_the_standard_rate() -> None:
-    line = proto.LineInput("x", Decimal(1), Decimal(100), "???")
-    assert line.vat == Money.of("23.00", Currency.PLN)
-
-
 def test_the_prototype_never_embeds_real_looking_data() -> None:
     texts = [i.buyer for i in proto.all_invoices()] + [
         c.seller for c in proto.all_costs(with_late=True)

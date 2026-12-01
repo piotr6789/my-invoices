@@ -1,7 +1,7 @@
-{# Live totals, re-rendered by htmx while the user types. #}
+{# Live totals, re-rendered by htmx while the user types (real domain math). #}
 <div class="totals" aria-live="polite">
-  {% for label, net, vat in totals.by_rate %}
-  <div class="totals-row"><span>VAT {{ label }} od {{ net|money }}</span><span class="num">{{ vat|money }}</span></div>
+  {% for s in totals.by_rate %}
+  <div class="totals-row"><span>VAT {{ s.vat_rate.label }} od {{ s.net|money }}</span><span class="num">{{ s.vat|money }}</span></div>
   {% endfor %}
   <div class="totals-row"><span>Razem netto</span><span class="num">{{ totals.net|money }}</span></div>
   <div class="totals-row"><span>Razem VAT</span><span class="num">{{ totals.vat|money }}</span></div>

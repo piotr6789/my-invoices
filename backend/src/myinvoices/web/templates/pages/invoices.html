@@ -1,18 +1,32 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import segmented, skeleton_table %}
+{% from "components/ui.html" import skeleton_table %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>Faktury</h1>
-    <p>Wszystkie wystawione faktury sprzedaży</p>
+    <p>Wszystkie faktury sprzedaży</p>
   </div>
   <a class="btn btn--primary" href="/invoices/new">Nowa faktura</a>
 </header>
 
 <section class="card" aria-labelledby="h-list">
   <div class="card-head">
-    <h2 id="h-list">Wystawione</h2>
-    {{ segmented("Status", filters, selected, "/partials/invoices", "#invoices-content", param="status", hx_indicator="#invoices") }}
+    <h2 id="h-list">Lista</h2>
+    <form class="filters" hx-get="/partials/invoices" hx-trigger="change" hx-target="#invoices-content" hx-indicator="#invoices" hx-push-url="false">
+      <select class="input" name="period" aria-label="Miesiąc">
+        <option value="">Wszystkie miesiące</option>
+        {% for p in months %}<option value="{{ p }}"{% if selected_period == p|string %} selected{% endif %}>{{ p.label_pl }}</option>{% endfor %}
+      </select>
+      <select class="input" name="contractor" aria-label="Kontrahent">
+        <option value="">Wszyscy kontrahenci</option>
+        {% for c in contractors %}<option value="{{ c.id }}"{% if selected_contractor == c.id|string %} selected{% endif %}>{{ c.contractor.name }}</option>{% endfor %}
+      </select>
+      <select class="input" name="status" aria-label="Status">
+        <option value="">Każdy status</option>
+        <option value="draft"{% if selected_status == "draft" %} selected{% endif %}>Szkice</option>
+        <option value="issued"{% if selected_status == "issued" %} selected{% endif %}>Wystawione</option>
+      </select>
+    </form>
   </div>
   <div id="invoices" class="stateful">
     <div id="invoices-content" class="state-content">{% include "partials/invoices_table.html" %}</div>

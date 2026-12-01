@@ -10,6 +10,7 @@
 
 {% macro status_pill(status) -%}
 {% if status == "paid" %}<span class="pill pill--gain pill--dot">Opłacona</span>
+{%- elif status == "issued" %}<span class="pill pill--primary pill--dot">Wystawiona</span>
 {%- elif status == "sent" %}<span class="pill pill--primary pill--dot">Wysłana do KSeF</span>
 {%- else %}<span class="pill pill--flat pill--dot">Szkic</span>{% endif %}
 {%- endmacro %}
