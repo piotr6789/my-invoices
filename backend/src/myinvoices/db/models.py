@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from myinvoices.db.base import Base, DecimalText, UtcDateTime
@@ -58,6 +58,13 @@ class InvoiceRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime())
     issued_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
+    # KSeF submission state (the KSeF number itself lives in ksef_number)
+    ksef_state: Mapped[str] = mapped_column(String(10), default="none", server_default="none")
+    ksef_reference: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ksef_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ksef_sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    ksef_xml: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+
     # snapshots, refreshed while the invoice is a draft and frozen at issue time
     buyer_name: Mapped[str] = mapped_column(String(200))
     buyer_nip: Mapped[str] = mapped_column(String(10))
@@ -91,3 +98,50 @@ class InvoiceLineRow(Base):
     vat_percent: Mapped[Decimal] = mapped_column(DecimalText(10))
 
     invoice: Mapped[InvoiceRow] = relationship(back_populates="lines")
+
+
+class CostInvoiceRow(Base):
+    """A purchase invoice received from KSeF; the unique KSeF number makes fetching idempotent."""
+
+    __tablename__ = "cost_invoices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ksef_number: Mapped[str] = mapped_column(String(36), unique=True)
+    seller_name: Mapped[str] = mapped_column(String(300))
+    seller_nip: Mapped[str] = mapped_column(String(20), default="")
+    number: Mapped[str] = mapped_column(String(100))
+    issue_date: Mapped[date] = mapped_column(Date)
+    acquired_on: Mapped[date] = mapped_column(Date, index=True)
+    net: Mapped[Decimal] = mapped_column(DecimalText(40))
+    vat: Mapped[Decimal] = mapped_column(DecimalText(40))
+    invoice_type: Mapped[str] = mapped_column(String(20), default="VAT")
+    groups: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of {label, net, vat}
+    xml: Mapped[bytes] = mapped_column(LargeBinary)
+    first_seen_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    included_in_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class SyncStateRow(Base):
+    """Singleton row (id = 1): where the next KSeF fetch continues."""
+
+    __tablename__ = "ksef_sync_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    high_water_mark: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class SyncRunRow(Base):
+    """One synchronization attempt, kept as an audit trail and for the "last sync" display."""
+
+    __tablename__ = "ksef_sync_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    finished_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    status: Mapped[str] = mapped_column(String(10))
+    trigger: Mapped[str] = mapped_column(String(10), default="manual")
+    fetched: Mapped[int] = mapped_column(Integer, default=0)
+    new: Mapped[int] = mapped_column(Integer, default=0)
+    problems: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of messages

@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from myinvoices.db.models import ContractorRow, InvoiceLineRow, InvoiceRow, SellerRow
+from myinvoices.db.models import (
+    ContractorRow,
+    CostInvoiceRow,
+    InvoiceLineRow,
+    InvoiceRow,
+    SellerRow,
+    SyncRunRow,
+    SyncStateRow,
+)
 from myinvoices.domain.contractor import Contractor, Nip
+from myinvoices.domain.cost_invoice import CostInvoice, VatGroup
 from myinvoices.domain.invoice import Invoice, InvoiceLine, InvoiceStatus, VatMethod
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.numbering import InvoiceNumber
@@ -31,12 +42,24 @@ class ContractorRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class KsefState:
+    """Where an issued invoice stands in KSeF: none, pending, accepted or rejected."""
+
+    state: str = "none"
+    reference: str | None = None
+    error: str | None = None
+    sent_at: datetime | None = None
+    has_xml: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class InvoiceRecord:
     id: int
     contractor_id: int
     invoice: Invoice
     created_at: datetime
     issued_at: datetime | None
+    ksef: KsefState = field(default_factory=KsefState)
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,7 +215,14 @@ def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
         vat_method=VatMethod(row.vat_method),
         seller=seller,
     )
-    return InvoiceRecord(row.id, row.contractor_id, invoice, row.created_at, row.issued_at)
+    ksef = KsefState(
+        row.ksef_state,
+        row.ksef_reference,
+        row.ksef_error,
+        row.ksef_sent_at,
+        row.ksef_xml is not None,
+    )
+    return InvoiceRecord(row.id, row.contractor_id, invoice, row.created_at, row.issued_at, ksef)
 
 
 def _apply(row: InvoiceRow, invoice: Invoice) -> None:
@@ -306,6 +336,40 @@ class InvoiceRepository:
             if r.number_seq and r.number_year and r.number_month
         ]
 
+    def set_ksef_state(
+        self,
+        invoice_id: int,
+        *,
+        state: str,
+        reference: str | None = None,
+        error: str | None = None,
+        sent_at: datetime | None = None,
+        ksef_number: str | None = None,
+        xml: bytes | None = None,
+    ) -> InvoiceRecord:
+        """Record the KSeF submission progress of an issued invoice (never touches its content)."""
+        row = self.session.get(InvoiceRow, invoice_id)
+        if row is None:
+            raise RepositoryError(f"no invoice {invoice_id}")
+        if row.status != InvoiceStatus.ISSUED.value:
+            raise RepositoryError("only an issued invoice can be sent to KSeF")
+        row.ksef_state = state
+        row.ksef_error = error
+        if reference is not None:
+            row.ksef_reference = reference
+        if sent_at is not None:
+            row.ksef_sent_at = sent_at
+        if ksef_number is not None:
+            row.ksef_number = ksef_number
+        if xml is not None:
+            row.ksef_xml = xml
+        self.session.flush()
+        return _invoice_from_row(row)
+
+    def ksef_xml(self, invoice_id: int) -> bytes | None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        return None if row is None else row.ksef_xml
+
     def latest_for_contractor(self, contractor_id: int) -> InvoiceRecord | None:
         """The most recent invoice of a contractor: the source for "copy last month"."""
         row = self.session.scalar(
@@ -315,3 +379,170 @@ class InvoiceRepository:
             .limit(1)
         )
         return None if row is None else _invoice_from_row(row)
+
+
+# ---- cost invoices (received from KSeF) --------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class CostRecord:
+    id: int
+    cost: CostInvoice
+    xml: bytes
+    first_seen_at: datetime
+    included_in_revision: int | None
+
+
+def _cost_from_row(row: CostInvoiceRow) -> CostRecord:
+    groups = tuple(
+        VatGroup(
+            g["label"],
+            Money(Decimal(g["net"]), Currency.PLN),
+            Money(Decimal(g["vat"]), Currency.PLN),
+        )
+        for g in json.loads(row.groups)
+    )
+    cost = CostInvoice(
+        ksef_number=row.ksef_number,
+        seller_name=row.seller_name,
+        number=row.number,
+        issue_date=row.issue_date,
+        net=Money(row.net, Currency.PLN),
+        vat=Money(row.vat, Currency.PLN),
+        acquired_on=row.acquired_on,
+        seller_nip=row.seller_nip,
+        invoice_type=row.invoice_type,
+        groups=groups,
+    )
+    return CostRecord(row.id, cost, row.xml, row.first_seen_at, row.included_in_revision)
+
+
+class CostRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def add_if_new(self, cost: CostInvoice, xml: bytes, now: datetime) -> bool:
+        """Store a received invoice; returns False when its KSeF number is already known."""
+        exists = self.session.scalar(
+            select(CostInvoiceRow.id).where(CostInvoiceRow.ksef_number == cost.ksef_number)
+        )
+        if exists is not None:
+            return False
+        self.session.add(
+            CostInvoiceRow(
+                ksef_number=cost.ksef_number,
+                seller_name=cost.seller_name,
+                seller_nip=cost.seller_nip,
+                number=cost.number,
+                issue_date=cost.issue_date,
+                acquired_on=cost.acquired_on or cost.issue_date,
+                net=cost.net.amount,
+                vat=cost.vat.amount,
+                invoice_type=cost.invoice_type,
+                groups=json.dumps(
+                    [
+                        {"label": g.label, "net": str(g.net.amount), "vat": str(g.vat.amount)}
+                        for g in cost.groups
+                    ]
+                ),
+                xml=xml,
+                first_seen_at=now,
+            )
+        )
+        self.session.flush()
+        return True
+
+    def all(self, *, only_open: bool = False) -> list[CostRecord]:
+        query = select(CostInvoiceRow)
+        if only_open:
+            query = query.where(CostInvoiceRow.included_in_revision.is_(None))
+        query = query.order_by(CostInvoiceRow.acquired_on.desc(), CostInvoiceRow.id.desc())
+        return [_cost_from_row(r) for r in self.session.scalars(query)]
+
+    def for_period(self, period: Period) -> list[CostRecord]:
+        """Cost invoices received (KSeF number date) in ``period``."""
+        query = select(CostInvoiceRow).where(
+            CostInvoiceRow.acquired_on >= period.first_day,
+            CostInvoiceRow.acquired_on <= period.last_day,
+        )
+        return [_cost_from_row(r) for r in self.session.scalars(query)]
+
+    def get_by_ksef(self, ksef_number: str) -> CostRecord | None:
+        row = self.session.scalar(
+            select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == ksef_number)
+        )
+        return None if row is None else _cost_from_row(row)
+
+    def count(self) -> int:
+        return len(self.session.scalars(select(CostInvoiceRow.id)).all())
+
+
+# ---- synchronization state ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class SyncState:
+    high_water_mark: datetime | None = None
+    last_success_at: datetime | None = None
+    last_error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SyncRun:
+    started_at: datetime
+    finished_at: datetime
+    status: str  # ok | error
+    trigger: str  # start | manual
+    fetched: int
+    new: int
+    problems: tuple[str, ...] = ()
+
+
+class SyncRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def state(self) -> SyncState:
+        row = self.session.get(SyncStateRow, 1)
+        if row is None:
+            return SyncState()
+        return SyncState(row.high_water_mark, row.last_success_at, row.last_error)
+
+    def save_state(self, state: SyncState) -> None:
+        row = self.session.get(SyncStateRow, 1) or SyncStateRow(id=1)
+        row.high_water_mark = state.high_water_mark
+        row.last_success_at = state.last_success_at
+        row.last_error = state.last_error
+        self.session.add(row)
+        self.session.flush()
+
+    def add_run(self, run: SyncRun) -> None:
+        self.session.add(
+            SyncRunRow(
+                started_at=run.started_at,
+                finished_at=run.finished_at,
+                status=run.status,
+                trigger=run.trigger,
+                fetched=run.fetched,
+                new=run.new,
+                problems=json.dumps(list(run.problems)),
+            )
+        )
+        self.session.flush()
+
+    def last_run(self) -> SyncRun | None:
+        row = self.session.scalar(select(SyncRunRow).order_by(SyncRunRow.id.desc()).limit(1))
+        if row is None:
+            return None
+        return SyncRun(
+            row.started_at,
+            row.finished_at,
+            row.status,
+            row.trigger,
+            row.fetched,
+            row.new,
+            tuple(json.loads(row.problems)),
+        )
+
+    def run_count(self) -> int:
+        return len(self.session.scalars(select(SyncRunRow.id)).all())
