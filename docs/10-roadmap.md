@@ -80,11 +80,11 @@ KSeF until the final stage (Phase 9).** Everything is built and tested against a
 and recorded, anonymized responses. Live calls to the KSeF TEST environment happen only after the
 owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 
-- [ ] ADR-0004: own thin `httpx` client vs. community SDK (evaluate `ksef2` maturity)
+- [x] ADR-0004: own thin `httpx` client behind an interface vs. community SDK; official docs, OpenAPI and FA(3) XSD analysed (`docs/04-ksef.md`)
 - [ ] `KsefClient` interface with `FakeKsefClient` as the default; config for FAKE / TEST / DEMO / PROD,
       real environments gated behind explicit opt-in + UI banner
 - [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
-- [ ] FA(3) XML builder from the domain invoice + **XSD validation** before sending
+- [ ] FA(3) XML builder from the domain invoice + **XSD validation** before sending (the XSD, its offline validator, KSeF technical rules and the KSeF number check are done)
 - [ ] Send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
       KSeF number stored on the invoice; retries and idempotency; clear error mapping to the UI
 - [ ] Invoice states: draft → issued → sending → accepted / rejected (with reason)
