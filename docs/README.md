@@ -12,6 +12,7 @@ Start here: [`../CLAUDE.md`](../CLAUDE.md) → [`PROGRESS.md`](PROGRESS.md) → 
 | [09-git-workflow](09-git-workflow.md) | Branches, commits, PRs, identity |
 | [10-roadmap](10-roadmap.md) | Phased plan with checkboxes |
 | [11-monitoring](11-monitoring.md) | Observability proposal |
+| [SETUP](SETUP.md) | Local setup, production folder, runner operations |
 | [adr/](adr/) | Architecture decision records |
 | [PROGRESS](PROGRESS.md) | Current state, decisions, challenges log |
 | [OPEN-QUESTIONS](OPEN-QUESTIONS.md) | Questions and ideas awaiting the owner |

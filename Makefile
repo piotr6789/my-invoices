@@ -55,8 +55,8 @@ docker-down: ## Stop the stack
 monitoring-up: ## Start the app plus Prometheus (9090) and Grafana (3000)
 	$(COMPOSE) --profile monitoring up -d --build --wait
 
-deploy: ## Health-gated deploy with rollback and old image cleanup (same script CI uses)
-	powershell -NoProfile -File scripts/deploy.ps1
+deploy: ## Health-gated deploy with rollback (needs INVOICES_HOME; same script CI uses)
+	python3 scripts/deploy.py
 
 hooks: ## Install git pre-commit hooks
 	cd $(BACKEND) && uv run pre-commit install --config ../.pre-commit-config.yaml
