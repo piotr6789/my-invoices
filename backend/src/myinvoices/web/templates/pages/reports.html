@@ -3,10 +3,15 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Raporty</h1>
-    <p>Zyski, koszty, podatki i składki</p>
+    <h1>Raporty: {% if view == "year" %}{{ year }}{% else %}{{ month_labels[selected.month - 1]|capitalize }} {{ selected.year }}{% endif %}</h1>
+    <p>Przychody, koszty, podatki i składki z Twoich faktur</p>
   </div>
-  {{ segmented("Zakres", views, report.view, "/partials/reports", "#reports-content", param="view", hx_indicator="#reports") }}
+  <div class="filters">
+    <a class="btn" href="/reports?view={{ view }}&year={{ year - 1 }}" aria-label="Poprzedni rok">← {{ year - 1 }}</a>
+    <a class="btn" href="/reports?view={{ view }}&year={{ year + 1 }}" aria-label="Następny rok">{{ year + 1 }} →</a>
+    <a class="btn" href="/reports/export.csv?year={{ year }}" download>Eksport CSV</a>
+    {{ segmented("Zakres", views, view, "/partials/reports", "#reports-content", param=segment_param, hx_indicator="#reports") }}
+  </div>
 </header>
 
 <div id="reports" class="stateful">

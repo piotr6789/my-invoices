@@ -60,3 +60,12 @@ period of a cost invoice for VAT deduction, and holiday handling (`docs/OPEN-QUE
 | Changed inputs create revision N+1 with a per-obligation diff and the list of newly included cost invoices; earlier revisions are never modified | design |
 | Month status: open → complete (owner action; needs issued invoices and no drafts) → booked → needs re-booking when inputs changed after the latest revision | design |
 | Booking is locked while the month is open | design |
+
+## Reports (`services/reports.py`)
+
+| Rule | Confidence |
+|---|---|
+| A booked month uses its latest booking revision; any other month uses the engine's preview and is labelled "szacunek" | design |
+| **In hand** = net revenue − net costs − VAT on costs that cannot be deducted − lump-sum tax − ZUS. VAT-7 is shown but does not reduce the result: it only passes output VAT through, minus the deducted input VAT | design, to confirm with the owner in Phase 10 |
+| Effective hourly rate = net of lines whose unit starts with "godz." divided by their hours; flat items are in the revenue but not in the rate | design |
+| Previous-year comparison is shown only when the previous year has any invoice or cost | design |
