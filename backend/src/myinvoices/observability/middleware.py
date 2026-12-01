@@ -17,7 +17,7 @@ from myinvoices.observability.metrics import Metrics
 
 REQUEST_ID_HEADER = "x-request-id"
 _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-_QUIET_PATHS = frozenset({"/health", "/ready", "/metrics"})
+_QUIET_PATHS = frozenset({"/health", "/ready", "/metrics", "/vitals"})
 _QUIET_PREFIXES = ("/static/",)
 
 logger = structlog.get_logger("myinvoices.http")

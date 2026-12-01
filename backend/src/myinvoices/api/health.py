@@ -1,5 +1,7 @@
 """Operational endpoints: liveness, readiness and Prometheus metrics."""
 
+import json
+import math
 import tempfile
 
 from fastapi import APIRouter, Request, Response
@@ -60,3 +62,34 @@ async def ready(request: Request) -> JSONResponse:
 async def metrics(request: Request) -> Response:
     metrics_registry: Metrics = request.app.state.metrics
     return Response(metrics_registry.render(), media_type=PROMETHEUS_CONTENT_TYPE)
+
+
+PAGES = {
+    "/": "dashboard",
+    "/invoices": "invoices",
+    "/costs": "costs",
+    "/month": "month",
+    "/reports": "reports",
+    "/settings": "settings",
+}
+MAX_BEACON_BYTES = 2048
+
+
+@router.post("/vitals", include_in_schema=False, status_code=204)
+async def vitals(request: Request) -> Response:
+    """Web Vitals beacon: one small JSON sample per metric, stored only as a histogram bucket."""
+    body = await request.body()
+    if len(body) > MAX_BEACON_BYTES:
+        return Response(status_code=413)
+    try:
+        sample = json.loads(body)
+        name = str(sample["name"]).lower()
+        value = float(sample["value"])
+        path = str(sample.get("path", ""))
+    except (ValueError, KeyError, TypeError):
+        return Response(status_code=400)
+    if not math.isfinite(value):
+        return Response(status_code=400)
+    page = PAGES.get(path, "other")
+    metrics_registry: Metrics = request.app.state.metrics
+    return Response(status_code=204 if metrics_registry.observe_vital(name, page, value) else 400)

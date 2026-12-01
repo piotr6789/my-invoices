@@ -15,6 +15,8 @@ Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
 
 ## Still open
 
+- **Where should monitoring alerts be delivered?** Alerts only show in Prometheus and Grafana now. E-mail needs an SMTP account, a phone push needs a service such as ntfy; tell me if you want one wired up.
+
 - **Partial VAT deduction on costs** (raised by the sample cost invoices): some purchases may not allow
   100% input-VAT deduction (for example vehicle-related costs are often 50%, some invoices are exempt).
   Tell me which of your cost types are deducted at 100%, 50% or 0%, and how inFakt lets you mark it (per
