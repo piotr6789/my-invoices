@@ -17,6 +17,25 @@ TEST data is shared between integrators (self-signed certificates are allowed th
 data to TEST or DEMO. Rate limits on TEST are ten times the production ones. The API path prefix is taken
 from the OpenAPI server list (`verified` by the live read-only check: `/v2`). PROD does not yet know `GET /auth/rev2/{ref}` (404): the client falls back to `GET /auth/{ref}`.
 
+## TEST environment verified live (2026-12-01, `verified`)
+Done with synthetic data only (random fictional NIP, own certificate; nothing of the owner's):
+- **Certificate login.** `scripts/ksef_test_setup.py` creates a self-signed RSA-2048 personal certificate
+  (`givenName`, `surname`, `serialNumber=TINPL-<NIP>`, `commonName`, `countryName=PL`), signs an
+  `AuthTokenRequest` (namespace `http://ksef.mf.gov.pl/auth/token/2.0`, `SubjectIdentifierType` =
+  `certificateSubject`) with enveloped XAdES and posts it to `POST /auth/xades-signature`
+  (`Content-Type: application/xml`, `?verifyCertificateChain=false`). Poll `GET /auth/{ref}`, then
+  `POST /auth/token/redeem`.
+- **Signature pitfall.** `signxml` writes the SignedProperties and certificate references without a
+  transform, so they are digested with inclusive C14N 1.0. Using exclusive C14N for the signature made
+  KSeF answer 9105 ("invalid digest"); `c14n_algorithm=http://www.w3.org/TR/2001/REC-xml-c14n-20010315`
+  fixes it (and the signature then verifies locally).
+- **Token.** `POST /tokens` with `{"permissions": ["InvoiceRead", "InvoiceWrite"], "description": ...}`
+  returns `referenceNumber` and `token` directly; the status turns `Active` quickly.
+- **Token login and purchase sync** work on TEST (`/auth/rev2/{ref}` exists there), as on PROD.
+- **Send.** The app (`KSEF_ENV=test`, `KSEF_ALLOW_SEND=true`) issued a synthetic invoice and sent it:
+  `POST /sessions/online` 201, `.../invoices` 202, `.../close` 204, status `200`, KSeF number stored,
+  state "accepted". Nothing was sent to PROD.
+
 ## Authentication (`verified`)
 Two methods give an `accessToken` (JWT, minutes) and a `refreshToken` (up to 7 days):
 1. **XAdES-signed `AuthTokenRequest`** with a certificate (qualified, Trusted Profile, KSeF certificate).

@@ -304,7 +304,16 @@ def test_real_environments_need_a_token_and_a_nip() -> None:
         build_ksef_client("sandbox", lambda: NOW, token=TOKEN, nip=NIP)
 
 
-def test_the_factory_never_enables_sending() -> None:
+def test_sending_can_only_be_enabled_on_the_test_environment() -> None:
+    client = build_ksef_client("test", lambda: NOW, token=TOKEN, nip=NIP, allow_send=True)
+    assert isinstance(client, HttpKsefClient)
+    assert client._allow_send is True
+    for environment in ("prod", "demo"):
+        with pytest.raises(KsefEnvironmentNotEnabledError, match="only allowed on the TEST"):
+            build_ksef_client(environment, lambda: NOW, token=TOKEN, nip=NIP, allow_send=True)
+
+
+def test_the_factory_does_not_enable_sending_by_default() -> None:
     client = build_ksef_client("prod", lambda: NOW, token=TOKEN, nip=NIP)
     assert isinstance(client, HttpKsefClient)
     assert client.environment == "prod"

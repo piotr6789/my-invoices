@@ -85,7 +85,7 @@ owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
       real environments gated behind explicit opt-in + UI banner
 - [x] HTTP client: KSeF token authentication (RSA-OAEP), refresh, read-only purchase-invoice download; verified live read-only on PROD (token ❓ certificate not needed), secure local secret storage, token refresh
 - [x] FA(3) XML builder from the domain invoice + **XSD validation** before sending (XSD vendored, offline validator, KSeF technical rules, KSeF number check; builder matches the inFakt structure; exempt rate refused explicitly)
-- [x] HTTP send path (AES session encryption) implemented and covered by mocks only, **disabled** in the app until Phase 9: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
+- [x] HTTP send path (AES session encryption): covered by mocks and **verified live on the TEST environment** (2026-12-01, synthetic invoice accepted); enabled only with `KSEF_ALLOW_SEND` on TEST, **disabled for PROD** until Phase 9: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
       KSeF number stored on the invoice; retries and idempotency; clear error mapping to the UI
 - [x] Invoice states: none → pending → accepted / rejected (with reason), resend after rejection (fake client)
 - [x] Fetch cost invoices (fake client): incremental sync with high water mark, idempotent by KSeF number, namespace-aware parser;
