@@ -32,6 +32,8 @@ dev = [
     "pypdf>=7.2.0",
     "pyyaml>=6.0.4",
     "types-pyyaml>=6.0.12.20261122",
+    "playwright>=1.65.2",
+    "axe-playwright-python>=0.1.10",
 ]
 
 [build-system]
@@ -43,9 +45,10 @@ packages = ["src/myinvoices"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --cov=myinvoices --cov-report=term-missing"
+addopts = "-ra --strict-markers -m 'not e2e' --cov=myinvoices --cov-report=term-missing"
 markers = [
     "slow: slower tests, skipped in the quick loop",
+    "e2e: real-browser tests (Playwright); run with -m e2e, need Chromium",
     "live: talks to a real KSeF environment; opt-in only, never run in CI",
 ]
 

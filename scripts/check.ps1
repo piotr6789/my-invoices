@@ -18,6 +18,9 @@ try {
     Invoke-Step "ruff format" { uv run ruff format --check . }
     Invoke-Step "mypy"        { uv run mypy }
     Invoke-Step "pytest"      { uv run pytest }
+    if (Test-Path "$env:LOCALAPPDATA\ms-playwright") {
+        Invoke-Step "browser tests (e2e)" { uv run pytest -m e2e --no-cov -q }
+    } else { Write-Host "==> browser tests skipped (run: uv run playwright install chromium)" -ForegroundColor Yellow }
     Invoke-Step "domain coverage >= 95%" {
         uv run coverage report --include="*/myinvoices/domain/*,*/myinvoices/integrations/ksef/*" --fail-under=95
     }

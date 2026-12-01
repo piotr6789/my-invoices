@@ -33,6 +33,7 @@
 .form-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .field { display: grid; gap: var(--space-1); }
 .field label { font-size: var(--text-sm); font-weight: 600; color: var(--text-muted); }
+.field-spacer { font-size: var(--text-sm); font-weight: 600; user-select: none; }
 .input {
   width: 100%;
   padding: var(--space-2) var(--space-3);

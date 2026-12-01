@@ -5,7 +5,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-PAGES = ["/", "/month", "/reports", "/invoices", "/costs", "/contractors", "/settings/tax"]
+PAGES = ["/", "/month", "/reports", "/invoices", "/costs", "/contractors", "/settings/taxes"]
 
 
 @pytest.mark.parametrize("path", [*PAGES, "/health", "/static/css/base.css"])
