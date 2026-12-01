@@ -13,16 +13,16 @@ deploys itself, every feature ships with tests and docs.
 ## Phase 0 — Engineering foundation
 Goal: an empty-but-professional app that builds, is tested, deploys itself and is observable.
 
-- [ ] Private repo `piotr6789/my-invoices`, local git identity (private email), initial scaffolding,
+- [x] Private repo `piotr6789/my-invoices`, local git identity (private email), initial scaffolding,
       `CLAUDE.md`, docs skeleton, ADR-0001 tech stack
-- [ ] Layered backend structure `backend/src/myinvoices/{domain,services,integrations,db,api,web,observability}`
-- [ ] uv, ruff, mypy `--strict`, pytest (+cov gates), hypothesis, pre-commit, `Makefile`
-- [ ] `Money`/`Currency`/`VatRate` value types (Decimal, explicit rounding) with property tests
-- [ ] `/health`, `/ready`, structured JSON logs with request IDs, `/metrics`
-- [ ] Dockerfile (multi-stage, non-root) + `docker-compose.yml` (+ `monitoring` profile placeholder)
-- [ ] Privacy guard: `scripts/privacy_check.py` + local denylist, wired into pre-commit and CI
+- [x] Layered backend structure `backend/src/myinvoices/{domain,services,integrations,db,api,web,observability}`
+- [x] uv, ruff, mypy `--strict`, pytest (+cov gates), hypothesis, pre-commit, `Makefile`
+- [x] `Money`/`Currency`/`VatRate` value types (Decimal, explicit rounding) with property tests
+- [x] `/health`, `/ready`, structured JSON logs with request IDs, `/metrics`
+- [x] Dockerfile (multi-stage, non-root) + `docker-compose.yml` (+ `monitoring` profile placeholder)
+- [x] Privacy guard: `scripts/privacy_check.py` + local denylist, wired into pre-commit and CI
       (blocks NIPs, IBANs, tokens, PDFs/XMLs outside fixtures, `Co-Authored-By` trailers)
-- [ ] CI on GitHub-hosted runners: lint, types, tests+coverage, Docker build + smoke test,
+- [x] CI on GitHub-hosted runners: lint, types, tests+coverage, Docker build + smoke test,
       `pip-audit`, gitleaks; PR template, issue templates, CODEOWNERS, Dependabot
 - [ ] **Continuous deployment (ADR-0002)**, modelled on `my-offers-agent-ai` (Windows, PowerShell):
   - [ ] Dedicated runner for this repo (`C:ctions-runner-invoices`, label `my-invoices`), started
