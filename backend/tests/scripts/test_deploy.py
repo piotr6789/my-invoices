@@ -161,3 +161,9 @@ def test_resolve_version_prefers_explicit_env(
 ) -> None:
     monkeypatch.setenv("APP_VERSION", "v9")
     assert deploy.resolve_version(tmp_path) == "v9"
+
+
+def test_compose_mounts_only_the_data_subfolder_so_backups_cover_the_database() -> None:
+    compose = (SCRIPT.parent.parent / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "${INVOICES_HOME:-..}/data:/app/data" in compose
+    assert "${INVOICES_HOME:-..}/.env" in compose
