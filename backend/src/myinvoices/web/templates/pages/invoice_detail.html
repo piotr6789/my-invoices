@@ -8,6 +8,7 @@
   </div>
   <div class="filters">
     {{ status_pill("issued") }}
+    <a class="btn btn--primary" href="/invoices/{{ record.id }}/pdf" target="_blank" rel="noopener">Pobierz PDF</a>
     <a class="btn" href="/invoices">Wróć do listy</a>
   </div>
 </header>

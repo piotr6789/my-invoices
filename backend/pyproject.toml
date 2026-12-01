@@ -68,3 +68,12 @@ ignore = []
 python_version = "3.12"
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+# ReportLab and the font package ship no type information.
+module = ["reportlab.*", "font_roboto", "myinvoices.pdf.*"]
+ignore_missing_imports = true
+disallow_subclassing_any = false
+disallow_untyped_calls = false
+disallow_any_unimported = false
+warn_return_any = false

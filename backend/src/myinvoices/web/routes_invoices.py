@@ -6,11 +6,12 @@ from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from myinvoices.db.repositories import InvoiceRecord
 from myinvoices.domain.period import Period
 from myinvoices.domain.vat import VAT_RATES
+from myinvoices.pdf.invoice_pdf import render_invoice_pdf
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.settings import SettingsService
@@ -239,6 +240,24 @@ def invoice_detail(request: Request, session: DbSession, invoice_id: int) -> HTM
         )
     return _editor(
         request, session, form=_form_from_input(_input_from_record(record)), record=record
+    )
+
+
+@router.get("/invoices/{invoice_id}/pdf", response_model=None)
+def invoice_pdf(request: Request, session: DbSession, invoice_id: int) -> Response:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    invoice = record.invoice
+    if not invoice.is_issued or invoice.number is None:
+        return Response(
+            "Szkic nie ma jeszcze numeru: wystaw fakturę, aby pobrać PDF", status_code=409
+        )
+    filename = f"Faktura-{str(invoice.number).replace('/', '-')}.pdf"
+    return Response(
+        render_invoice_pdf(invoice),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
 
 
