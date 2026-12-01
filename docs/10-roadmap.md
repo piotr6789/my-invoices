@@ -65,7 +65,7 @@ Goal: correct invoice and tax math, exhaustively tested, independent of framewor
 ## Phase 3 — Persistence and invoicing (without KSeF)
 Goal: the full monthly invoice flow works locally: draft → issued, PDF generated.
 
-- [ ] SQLAlchemy models + Alembic migrations (SQLite in `data/`), repository layer
+- [x] SQLAlchemy models + Alembic migrations (SQLite in `data/`), repository layer (ADR-0006)
 - [ ] Settings: seller profile (own data, local only), bank accounts, defaults (payment term, VAT)
 - [ ] Contractors CRUD (saved once, reused every month)
 - [ ] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →

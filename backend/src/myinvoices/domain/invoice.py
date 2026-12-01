@@ -19,6 +19,7 @@ from myinvoices.domain.contractor import Contractor
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.numbering import InvoiceNumber
 from myinvoices.domain.period import Period
+from myinvoices.domain.seller import SellerProfile
 from myinvoices.domain.vat import VatRate
 
 PLN = Currency.PLN
@@ -131,6 +132,7 @@ class Invoice:
     status: InvoiceStatus = InvoiceStatus.DRAFT
     ksef_number: str | None = None
     vat_method: VatMethod = DEFAULT_VAT_METHOD
+    seller: SellerProfile | None = None
 
     def __post_init__(self) -> None:
         if self.payment_term_days < 0:
@@ -175,6 +177,11 @@ class Invoice:
         if number.period != self.period:
             raise InvoiceError(f"number {number} does not match issue month {self.period}")
         return replace(self, number=number, status=InvoiceStatus.ISSUED)
+
+    def with_seller(self, seller: SellerProfile) -> Invoice:
+        """Attach a snapshot of the seller data (drafts only; frozen once issued)."""
+        self._require_draft()
+        return replace(self, seller=seller)
 
     def with_ksef_number(self, ksef_number: str) -> Invoice:
         if not self.is_issued:
@@ -222,6 +229,7 @@ class InvoiceTemplate:
         *,
         quantities: Mapping[int, Decimal] | None = None,
         sale_date: date | None = None,
+        seller: SellerProfile | None = None,
     ) -> Invoice:
         """A draft for ``issue_date``; ``quantities`` overrides default quantities by line index."""
         overrides = quantities or {}
@@ -241,4 +249,5 @@ class InvoiceTemplate:
             self.payment_term_days,
             lines,
             vat_method=self.vat_method,
+            seller=seller,
         )
