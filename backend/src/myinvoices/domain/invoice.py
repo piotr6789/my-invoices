@@ -2,8 +2,8 @@
 
 Rounding (docs/03-calculations.md): line net = quantity x unit net price rounded half-up to the
 grosz. The invoice VAT can be computed by two methods (:class:`VatMethod`) that may differ by a
-grosz or two on invoices with fractional line VAT; which one matches the owner's current tool is
-**unverified** and is selected per invoice. Gross = net + VAT in both.
+grosz or two on invoices with fractional line VAT. The default, ``SUM_OF_LINES``, is **verified**
+against inFakt (owner's test invoice); the other is kept as an option. Gross = net + VAT.
 """
 
 from __future__ import annotations
@@ -33,6 +33,10 @@ class VatMethod(StrEnum):
 
     PER_RATE_SUM = "per_rate_sum"  # VAT = rate x (sum of line nets of that rate), rounded once
     SUM_OF_LINES = "sum_of_lines"  # VAT = sum of every line's own rounded VAT
+
+
+# inFakt sums the VAT of the individual lines (owner's check: 2 x 10,10 net at 23% -> 4,64).
+DEFAULT_VAT_METHOD = VatMethod.SUM_OF_LINES
 
 
 class InvoiceStatus(StrEnum):
@@ -95,7 +99,7 @@ class InvoiceTotals:
 
 
 def compute_totals(
-    lines: Sequence[InvoiceLine], method: VatMethod = VatMethod.PER_RATE_SUM
+    lines: Sequence[InvoiceLine], method: VatMethod = DEFAULT_VAT_METHOD
 ) -> InvoiceTotals:
     """Net, VAT and gross per VAT rate and overall, rates ordered from highest to lowest."""
     nets: dict[VatRate, Money] = {}
@@ -126,7 +130,7 @@ class Invoice:
     number: InvoiceNumber | None = None
     status: InvoiceStatus = InvoiceStatus.DRAFT
     ksef_number: str | None = None
-    vat_method: VatMethod = VatMethod.PER_RATE_SUM
+    vat_method: VatMethod = DEFAULT_VAT_METHOD
 
     def __post_init__(self) -> None:
         if self.payment_term_days < 0:
@@ -197,7 +201,7 @@ class InvoiceTemplate:
     contractor: Contractor
     lines: tuple[TemplateLine, ...]
     payment_term_days: int = 14
-    vat_method: VatMethod = VatMethod.PER_RATE_SUM
+    vat_method: VatMethod = DEFAULT_VAT_METHOD
 
     @classmethod
     def from_invoice(cls, invoice: Invoice) -> InvoiceTemplate:

@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 from myinvoices.domain.contractor import Contractor, Nip
 from myinvoices.domain.cost_invoice import CostInvoice, deduplicate
 from myinvoices.domain.invoice import (
+    DEFAULT_VAT_METHOD,
     Invoice,
     InvoiceError,
     InvoiceLine,
@@ -70,11 +71,24 @@ def test_totals_group_by_rate_highest_first() -> None:
     assert totals.vat == pln("23.00") + pln("8.00")
 
 
-def test_vat_is_computed_per_rate_not_per_line() -> None:
-    # three lines of 0.10 net at 23%: per line VAT would be 0.02 each (0.06), per rate it is 0.07
+def test_default_method_matches_infakt_sum_of_line_vats() -> None:
+    # verified by the owner against inFakt: two lines of 10,10 net at 23% -> net 20,20, VAT 4,64,
+    # gross 24,84 (the VAT of every line, 2,32, is summed)
+    lines = (line("1", "10.10"), line("1", "10.10"))
+    totals = compute_totals(lines)
+    assert totals.net == pln("20.20")
+    assert totals.vat == pln("4.64")
+    assert totals.gross == pln("24.84")
+    assert totals.by_rate[0].vat == pln("4.64")
+    assert VatMethod.SUM_OF_LINES is DEFAULT_VAT_METHOD
+
+
+def test_vat_of_tiny_lines_is_summed_line_by_line_by_default() -> None:
+    # three lines of 0,10 net at 23%: 0,023 -> 0,02 each; per rate it would be 0,069 -> 0,07
     lines = tuple(line("1", "0.10") for _ in range(3))
     assert sum((ln.vat for ln in lines), pln("0")) == pln("0.06")
-    assert compute_totals(lines).vat == pln("0.07")
+    assert compute_totals(lines).vat == pln("0.06")
+    assert compute_totals(lines, VatMethod.PER_RATE_SUM).vat == pln("0.07")
 
 
 def test_the_two_vat_methods_differ_by_a_grosz_on_fractional_line_vat() -> None:

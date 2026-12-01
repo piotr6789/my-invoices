@@ -16,8 +16,8 @@ Code: `backend/src/myinvoices/domain/` (pure, no I/O). Tests: `backend/tests/uni
 ## Invoice (`invoice.py`)
 | Rule | Confidence |
 |---|---|
-| Line net = quantity × unit net price, rounded half-up to the grosz | unverified |
-| The invoice VAT has two selectable methods (`VatMethod`, per invoice): **`per_rate_sum`** (default) = rate × the summed line nets of that rate, rounded once to the grosz; **`sum_of_lines`** = sum of every line's own rounded VAT. They differ by a grosz or two only when line VAT has fractions of a grosz (example: two lines of 10,10 net at 23% give 4,65 vs 4,64). **Which one inFakt uses is unverified**: to be settled by one test invoice in inFakt (see OPEN-QUESTIONS), then the default is set and the other method kept as an option | unverified, owner check pending |
+| Line net = quantity × unit net price, rounded half-up to the grosz | consistent with the owner's sample invoice; still verify with fractional quantities |
+| The invoice VAT is the **sum of every line's own VAT**, each rounded half-up to the grosz (`VatMethod.SUM_OF_LINES`, the default). The alternative `per_rate_sum` (rate × summed nets of a rate, rounded once) is kept as an option; they differ by a grosz or two when line VAT has fractions of a grosz (two lines of 10,10 net at 23%: 4,64 vs 4,65) | **verified against inFakt** (owner's test invoice, 2026-12-01: net 20,20, VAT 4,64, gross 24,84) |
 | Gross = net + VAT; totals are listed per rate, highest rate first | unverified |
 | A line needs a name, a positive quantity and a non-negative price | design |
 | An issued invoice is immutable; a number from another month is rejected | design |
