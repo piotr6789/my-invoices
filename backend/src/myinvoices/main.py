@@ -10,10 +10,11 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from myinvoices.api import health
 from myinvoices.config import Settings, get_settings
-from myinvoices.db.session import make_engine, make_session_factory, run_migrations
+from myinvoices.db.session import make_engine, make_session_factory, run_migrations, session_scope
 from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
+from myinvoices.services.demo import seed_demo
 from myinvoices.web import routes as web_routes
 from myinvoices.web import routes_contractors, routes_invoices
 from myinvoices.web.static_files import VersionedStaticFiles
@@ -33,6 +34,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             run_migrations(engine)
             app.state.engine = engine
             app.state.session_factory = make_session_factory(engine)
+            if settings.demo_active:
+                with session_scope(app.state.session_factory) as session:
+                    seeded = seed_demo(session, app.state.clock)
+                logger.info("demo_data", seeded=seeded)
+            elif settings.demo_mode:
+                logger.error("demo_mode_ignored_in_prod")
         except Exception:  # the app still starts; /ready reports the database as unusable
             logger.exception("database_unavailable", path=str(settings.db_path))
             app.state.engine = None
@@ -41,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "startup",
             env=settings.env,
             version=settings.version,
-            demo_mode=settings.demo_mode,
+            demo_mode=settings.demo_active,
             ksef_env=settings.ksef_env,
         )
         yield
@@ -52,7 +59,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="MyInvoices", version=settings.version, lifespan=lifespan)
     app.state.settings = settings
     app.state.metrics = metrics
-    app.state.templates = build_templates(settings.version, settings.ksef_env)
+    app.state.templates = build_templates(
+        settings.version, settings.ksef_env, demo_mode=settings.demo_active
+    )
     app.state.clock = lambda: datetime.now().astimezone()
     app.state.late_cost_fetched = False  # prototype state for the KSeF fetch demo
     app.add_middleware(GZipMiddleware, minimum_size=500)

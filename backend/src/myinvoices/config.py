@@ -33,9 +33,17 @@ class Settings(BaseSettings):
     version: str = Field(default="0.1.0", description="Build version, e.g. a git SHA")
 
     @property
+    def demo_active(self) -> bool:
+        """Demo mode is ignored in production: synthetic data must never reach the real database."""
+        return self.demo_mode and self.env != "prod"
+
+    @property
     def db_path(self) -> Path:
-        """The SQLite file; lives in the data directory, outside git."""
-        return self.data_dir / "myinvoices.sqlite3"
+        """The SQLite file in the data directory (outside git). Demo mode uses its own file so
+        synthetic data can never end up in the real database."""
+        return self.data_dir / (
+            "myinvoices-demo.sqlite3" if self.demo_active else "myinvoices.sqlite3"
+        )
 
 
 @lru_cache

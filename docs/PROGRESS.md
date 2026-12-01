@@ -9,7 +9,8 @@
 - **Phase 0 done (2026-12-01)**: backend skeleton, privacy guard, Docker, CI/security workflows and the auto-deploy pipeline (PRs #2, #3, #6). First live deploy verified: production container healthy at http://localhost:8000, old images removed, runner `invoices-pc` online.
 - **Phase 1 done, gate passed (2026-12-01)**: pastel-blue design system and clickable prototype approved. Dark is the default theme (lightened twice on feedback), own invoice brand icon. See `docs/design/README.md`.
 - **Phase 2 done (domain)**: pure, I/O-free `domain/` with `Period`, `InvoiceNumber`, `Nip`/`Contractor`, `Invoice` (per-rate VAT totals, issuing, template), `CostInvoice`, `amount_in_words`, `TaxEngine` + `LumpSumTaxEngine` (sample rules), immutable `BookingRevision` with idempotent booking and diff, `month_status`. Rules are tagged in `docs/03-calculations.md`; design in ADR-0005. 100% coverage on `domain/`, property tests for booking invariants. The prototype's editor now computes totals through the domain.
-- **Next: Phase 3** (SQLite + Alembic persistence, contractors, real invoice editor and issuing, PDF).
+- **Phase 3 done (persistence and invoicing)**: SQLite + Alembic (ADR-0006), contractors, seller settings, the real invoice editor (copy last month, live totals through the domain, issuing with numbering and snapshots), filterable list, detail page, PDF (ADR-0007) and a demo mode with its own database. In production the DB lives in `C:\projekty\my-invoices-prod\data`.
+- **Next: Phase 4** (KSeF against a fake client: FA(3) XML + XSD, send, fetch cost invoices at start and on demand).
 - Owner decisions on the calculations (2026-12-01): no rounding to full złoty, all obligation amounts are exact to the grosz; weekend-only due-date shifting accepted; invoice VAT is the sum of line VATs exactly like inFakt (verified with the owner's test invoice: 2 x 10,10 net at 23% -> VAT 4,64); the per-rate method stays available as an option.
 - Python base image moved to 3.15 (final 3.15.2 in Docker; local uv currently provides 3.15.0b4). Declared minimum stays `>=3.12`. Grafana bump deferred to Phase 7 (PR closed).
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
@@ -33,6 +34,9 @@
   tracker. Rejected: CSV hours import.
 
 ## Challenges log
+- Compose mounted the whole production folder as `/app/data`, so the first database landed next to `.env` instead of in `data/` (outside the deploy backup); fixed in PR #20 and pinned by a test.
+- SQLite returns naive datetimes: a fresh read of `issued_at` did not equal the aware value written (CI caught it, the session identity map hid it locally); fixed with a `UtcDateTime` column type and a regression test that forces a real read.
+- GitHub's API occasionally fails transiently on `gh pr create/merge`: always verify the PR state before pulling `main`.
 - `make` is not installed on the Windows host: added `scripts/check.ps1` as the local equivalent.
 - Writing regexes/paths through Python heredocs in bash mangled escapes (``, ``): edit files with the Edit tool instead.
 - Windows `read_text()` defaults to cp1250: always pass `encoding="utf-8"`; the OS mime database lacks `woff2` (registered explicitly in `static_files.py`).

@@ -72,7 +72,7 @@ Goal: the full monthly invoice flow works locally: draft → issued, PDF generat
       live totals (HTMX) → issue (locks the invoice)
 - [x] Issued invoices list with filters (month, contractor, status), detail view
 - [x] PDF rendering with the same information as inFakt's but a cleaner own design (ADR-0007); the QR is drawn once the KSeF phase supplies the verification payload
-- [ ] Demo seed (`DEMO_MODE`) with fully synthetic data and a visible banner
+- [x] Demo seed (`MYINVOICES_DEMO_MODE=true`): synthetic data in a separate demo database, visible banner, ignored in production
 
 ## Phase 4 — KSeF integration (against a fake client; nothing is sent)
 Goal: build the whole send/receive flow safely. **The owner does not want anything actually sent to
