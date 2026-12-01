@@ -149,3 +149,14 @@ def test_reports_partial_renders_both_views(client: TestClient, view: str) -> No
 def test_settings_states_the_ksef_mode(client: TestClient) -> None:
     html = client.get("/settings").text
     assert "<strong>fake</strong>" in html
+
+
+def test_editor_totals_match_infakt_for_fractional_line_vat(client: TestClient) -> None:
+    form = {
+        "name_0": "A", "qty_0": "1", "price_0": "10,10", "vat_0": "23%",
+        "name_1": "B", "qty_1": "1", "price_1": "10,10", "vat_1": "23%",
+    }  # fmt: skip
+    html = client.post("/partials/invoice-totals", data=form).text
+    assert "4,64" in html  # inFakt: 2 x 2,32, not 4,65
+    assert "24,84" in html
+    assert "20,20" in html
