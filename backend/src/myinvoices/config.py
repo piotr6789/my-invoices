@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     )
     version: str = Field(default="0.1.0", description="Build version, e.g. a git SHA")
 
+    @property
+    def db_path(self) -> Path:
+        """The SQLite file; lives in the data directory, outside git."""
+        return self.data_dir / "myinvoices.sqlite3"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -9,6 +9,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from myinvoices.api import health
 from myinvoices.config import Settings, get_settings
+from myinvoices.db.session import make_engine, make_session_factory, run_migrations
 from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
@@ -22,8 +23,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     metrics = Metrics(version=settings.version)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings.log_level, json_logs=settings.log_json)
+        logger = structlog.get_logger("myinvoices")
+        try:
+            engine = make_engine(settings.db_path)
+            run_migrations(engine)
+            app.state.engine = engine
+            app.state.session_factory = make_session_factory(engine)
+        except Exception:  # the app still starts; /ready reports the database as unusable
+            logger.exception("database_unavailable", path=str(settings.db_path))
+            app.state.engine = None
+            app.state.session_factory = None
         structlog.get_logger("myinvoices").info(
             "startup",
             env=settings.env,
@@ -32,7 +43,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ksef_env=settings.ksef_env,
         )
         yield
-        structlog.get_logger("myinvoices").info("shutdown")
+        if app.state.engine is not None:
+            app.state.engine.dispose()
+        logger.info("shutdown")
 
     app = FastAPI(title="MyInvoices", version=settings.version, lifespan=lifespan)
     app.state.settings = settings
