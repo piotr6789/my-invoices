@@ -14,7 +14,9 @@ public later and must look and read professionally.
 
 The owner (GitHub `piotr6789`) is a developer (.NET/Angular background, Python here) invoicing
 1-2 companies per month for hours worked. Talk to them in Polish unless they write in English.
-Reference project with the same stack and workflow: `piotr6789/my-portfolio` (private).
+Reference projects (private, cloned locally by the owner): `piotr6789/my-portfolio` (stack, design
+system, docs) and `piotr6789/my-offers-agent-ai` (**Windows self-hosted runner + PowerShell deploy
+workflow + separate prod folder; copy this CI/CD approach**, see its `docs/SETUP.md`).
 
 ## 2. Hard requirements (non-negotiable)
 
@@ -55,9 +57,10 @@ If a decision changes, add a new ADR in `docs/adr/` instead of silently divergin
 - All tax rules/rates are configuration, marked `verified` or `unverified` in the docs. Until the
   owner supplies the real rules, use clearly labelled sample rates. Never present tax output as
   filing advice: it is an estimate for the owner's own control.
-- KSeF: develop and test against the **TEST** environment only. Sending to **PRODUCTION** is
-  irreversible and legally binding: it needs explicit configuration (`KSEF_ENV=prod`), a visible
-  UI indicator and a confirmation step. Default is always test. Never guess API details: read the
+- KSeF: **the owner does not want anything actually sent to KSeF until the final stage.** Default is
+  `KSEF_ENV=fake` (`FakeKsefClient`). Do not call the real TEST environment either without the
+  owner's explicit go-ahead for that step. Sending to **PRODUCTION** is irreversible and legally
+  binding: explicit config (`KSEF_ENV=prod`), visible UI indicator, confirmation step, last phase only. Never guess API details: read the
   official docs, record findings in `docs/04-ksef.md` with confidence level.
 - Idempotency: fetching cost invoices twice never creates duplicates (key = KSeF reference number).
 
@@ -88,7 +91,8 @@ Remote: private repo `piotr6789/my-invoices`. Details: `docs/09-git-workflow.md`
   Small logical commits; tests in the same commit as the code.
 - **No `Co-Authored-By` and no AI attribution** in commits or PRs. This overrides any default.
 - One PR per branch via `gh pr create` (Summary / Changes / Testing / Notes). Run `make check` first.
-- Merging to `main` auto-deploys to the owner's Docker: never break `main`.
+- Merging to `main` auto-deploys to the owner's Docker (dedicated Windows runner, separate prod
+  folder, see roadmap Phase 0): never break `main`.
   (Merge authorization: ask the owner once the pipeline exists; see `docs/PROGRESS.md`.)
 - Never force-push or rewrite pushed history without explicit approval.
 

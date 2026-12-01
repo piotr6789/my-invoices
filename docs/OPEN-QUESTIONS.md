@@ -2,35 +2,26 @@
 
 Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
 
-## Blocking for early phases
+## Resolved (2026-12-01)
 
-1. **Replace inFakt or run next to it?** If this app issues the invoices, inFakt will also see them in
-   KSeF. Is inFakt's bookkeeping still the official one (accountant/filing), with this app as a
-   personal control panel? This decides how strict the tax output must be ("estimate" vs. "source of truth").
-2. **KSeF authentication**: do you already have a KSeF token or certificate generated in the KSeF
-   taxpayer application, or only inFakt's connection? Token is simpler; certificate is more robust.
-   Neither is needed until Phase 4, and development uses the TEST environment.
-3. **Runner**: Windows 11 + Docker Desktop. The runner works best as an interactive-session service
-   (auto-start at login) because Docker Desktop must be running. OK with that? Is the PC on most days?
-4. **Tax form names**: you wrote "vat-7, zus, ppe". Is "ppe" the lump-sum income tax advance (ryczałt)?
-   Which lump-sum rate(s) apply to your activity, and which ZUS/health contribution variant?
-   (Can wait until Phase 2; sample rates used until then.)
-5. **Invoice numbering**: `1/10/2026` = nth invoice of the month / month / year. Does it restart every
-   month, and is the order per month fixed that way for all contractors?
+1. inFakt: **replace it completely.** Nothing is actually sent to KSeF until the final stage.
+2. Tax conditions: Claude uses sample conditions now (clearly labelled); the owner supplies the real ones later.
+3. KSeF TEST environment only for now (and no real sends at all until the final stage, see CLAUDE.md).
+4. Runner: same approach as `my-offers-agent-ai` (Windows runner, PowerShell workflow, separate prod folder).
+5. PDF: cleaner own design with the same information.
+6. Auth: none for now (localhost only); a PIN/password is added later.
+7. Ideas: copy-last-month, revision diff, deadline strip + paid flags, unpaid tracker: **accepted**.
+   Hours import from CSV: **rejected** (hours are typed into inputs by hand).
 
-## Design decisions I need
+## Still open
 
-6. **PDF**: visually mimic the inFakt e-invoice (frames, QR code, "e-Faktura", signature boxes) or a cleaner
-   own design? Default: same information/structure, own cleaner style.
-7. **Auth**: bind to `127.0.0.1` with no login (simplest, same as my-portfolio) or add a PIN/password
-   because invoices are sensitive? Default: localhost only, no login.
-8. **Currencies**: PLN only, or also foreign invoices (EUR with NBP rate)? Default: PLN only.
-9. **Costs and ryczałt**: under lump-sum income tax, costs do not reduce income tax (they matter for
-   VAT input and for your own profit view). Confirm you want costs in summaries as information plus
-   VAT deduction only.
-10. **Pay-to accounts**: tax payments go to per-taxpayer individual accounts (US) and ZUS accounts. Will
-    you enter them once in Settings (stored locally only)?
-11. **UI language**: Polish only (default) or switchable?
+- **KSeF authentication** (token vs. certificate) and how/when the owner generates it: needed in Phase 9.
+- **Real tax rules**: lump-sum rate(s), ZUS/health variant, meaning of "ppe" (assumed: lump-sum income tax
+  advance). Owner supplies them later; sample rates until then. Under lump-sum tax costs do not reduce
+  income tax; assumed: costs matter for VAT input and the profit view (to be confirmed).
+- **Invoice numbering** `n/MM/YYYY`: assumed restart each month (to be confirmed).
+- **Currencies**: assumed PLN only. **UI language**: assumed Polish only.
+- **Pay-to accounts**: assumed entered once in Settings and stored locally only.
 
 ## Ideas (tell me which to include)
 

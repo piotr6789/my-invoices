@@ -26,7 +26,9 @@ Confidence tags: `verified` (read in official docs / confirmed by a working call
 - Token permissions needed for reading purchase invoices and for issuing.
 
 ## Rules we follow
-- TEST environment by default; PRODUCTION requires explicit opt-in (`KSEF_ENV=prod`) and a UI banner.
+- Default `KSEF_ENV=fake` (in-memory fake client). Nothing is sent to any real KSeF environment until the
+  owner says so; live TEST calls only with explicit go-ahead; PRODUCTION is the very last step
+  (`KSEF_ENV=prod`, UI banner, confirmation).
 - Secrets only in local `.env`/`data/`; never logged, never in the repo.
 - Validate every outgoing XML against the official FA(3) XSD before sending.
 - Contract tests use recorded, anonymized responses; live tests are opt-in and never run in CI.
