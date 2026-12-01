@@ -77,6 +77,8 @@ def create_backup(
         destination = sqlite3.connect(partial)
         try:
             source.backup(destination)
+            # The copy inherits WAL mode; a single self-contained file is what a backup should be.
+            destination.execute("PRAGMA journal_mode=DELETE")
         finally:
             destination.close()
     except sqlite3.Error as error:

@@ -24,6 +24,7 @@ NOW = datetime(2026, 12, 1, 10, 0, 0, tzinfo=UTC)
 def make_db(path: Path, value: str = "one") -> Path:
     connection = sqlite3.connect(path)
     try:
+        connection.execute("PRAGMA journal_mode=WAL")  # like the real database
         connection.execute("CREATE TABLE IF NOT EXISTS t (v TEXT)")
         connection.execute("DELETE FROM t")
         connection.execute("INSERT INTO t VALUES (?)", (value,))
@@ -47,7 +48,7 @@ def test_a_backup_holds_the_data_and_is_healthy(tmp_path: Path) -> None:
     assert info.path.name == "myinvoices-20261201-100000.sqlite3"
     assert is_healthy(info.path)
     assert read(info.path) == "one"
-    assert not list((tmp_path / "backups").glob("*.partial"))
+    assert [f.name for f in (tmp_path / "backups").iterdir()] == [info.path.name]
 
 
 def test_missing_database_is_an_error(tmp_path: Path) -> None:
