@@ -6,7 +6,8 @@
 
 - Repo scaffolding and documentation created: `CLAUDE.md`, `docs/` (vision, architecture proposal,
   KSeF notes, testing, git workflow, monitoring proposal, roadmap, open questions).
-- **Phase 0 in progress**: backend skeleton, privacy guard, Docker and CI done (PRs #2-#3). Deploy pipeline built (runner `invoices-pc` online, `scripts/deploy.py`, `deploy.yml`); first live deploy happens on merge of the auto-deploy PR.
+- **Phase 0 done (2026-12-01)**: backend skeleton, privacy guard, Docker, CI/security workflows and the auto-deploy pipeline (PRs #2, #3, #6). First live deploy verified: production container healthy at http://localhost:8000, old images removed, runner `invoices-pc` online.
+- **Next: Phase 1** (design system + clickable prototype, owner gate), light pastel blue based on `my-portfolio` tokens.
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
 ## Owner decisions so far
