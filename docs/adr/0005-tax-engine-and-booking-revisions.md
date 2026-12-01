@@ -19,7 +19,7 @@ was computed before, and the real tax rules are not known yet (sample values onl
   Changed inputs create revision N+1 plus a per-obligation diff and the newly included costs.
 - `month_status()` derives open / complete / booked / needs re-booking from the completion flag,
   the history and the current inputs; it is never stored, so it cannot go stale.
-- Obligation amounts are rounded to full złoty; a negative VAT balance is kept as an overpayment.
+- Obligation amounts are exact to the grosz (two decimals, half-up), never rounded to full złoty (owner decision); a negative VAT balance is kept as an overpayment.
 - Time is injected (`booked_at` must be timezone-aware); the domain never reads the clock.
 
 ## Alternatives considered

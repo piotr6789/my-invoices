@@ -17,7 +17,7 @@ Code: `backend/src/myinvoices/domain/` (pure, no I/O). Tests: `backend/tests/uni
 | Rule | Confidence |
 |---|---|
 | Line net = quantity × unit net price, rounded half-up to the grosz | unverified |
-| VAT of an invoice is computed **per VAT rate on the summed net of that rate**, rounded to the grosz; it is *not* the sum of per-line VATs (they may differ by a few groszy) | unverified |
+| The invoice VAT has two selectable methods (`VatMethod`, per invoice): **`per_rate_sum`** (default) = rate × the summed line nets of that rate, rounded once to the grosz; **`sum_of_lines`** = sum of every line's own rounded VAT. They differ by a grosz or two only when line VAT has fractions of a grosz (example: two lines of 10,10 net at 23% give 4,65 vs 4,64). **Which one inFakt uses is unverified**: to be settled by one test invoice in inFakt (see OPEN-QUESTIONS), then the default is set and the other method kept as an option | unverified, owner check pending |
 | Gross = net + VAT; totals are listed per rate, highest rate first | unverified |
 | A line needs a name, a positive quantity and a non-negative price | design |
 | An issued invoice is immutable; a number from another month is rejected | design |
@@ -42,15 +42,15 @@ Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values
 
 | Obligation | Rule in the engine | Confidence |
 |---|---|---|
-| Income tax advance (ryczałt) | `income_tax_rate` % × net revenue of issued invoices, rounded to a full złoty. Costs do **not** reduce it | unverified (rate 12% is a sample) |
-| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, rounded to a full złoty. A negative result is an overpayment (`payable` = 0) | unverified |
+| Income tax advance (ryczałt) | `income_tax_rate` % × net revenue of issued invoices, rounded half-up to the grosz (**owner decision: no rounding to full złoty, everything to two decimals**). Costs do **not** reduce it | unverified (rate 12% is a sample) |
+| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, rounded half-up to the grosz. A negative result is an overpayment (`payable` = 0) | unverified |
 | ZUS | A fixed monthly amount from configuration (sample 2 400 zł; health contribution folded in) | unverified |
 | Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend date moves to Monday. Public holidays are not modelled | unverified |
 | Payee accounts | Configuration only (never in code or the repo) | design |
 
 Open questions for the owner: the real ryczałt rate(s), the ZUS and health-contribution variant,
 whether the health contribution depends on revenue brackets, the meaning of "PPE", the correct
-period of a cost invoice for VAT deduction, and holiday handling (`docs/OPEN-QUESTIONS.md`).
+period of a cost invoice for VAT deduction, and holiday handling (`docs/OPEN-QUESTIONS.md`). Owner accepted weekend-only due-date shifting for now.
 
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |

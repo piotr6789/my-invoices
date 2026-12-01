@@ -31,8 +31,8 @@ def test_reference_month_amounts_are_computed_by_hand() -> None:
     engine = LumpSumTaxEngine(SAMPLE_RULES)
     result = by_kind(engine.compute(OCT, [issued_invoice(OCT)], [cost_invoice(OCT)]))
     assert result[ObligationKind.ZUS].amount == pln("2400")
-    assert result[ObligationKind.INCOME_TAX].amount == pln("3014")  # 3 014,40 -> full zloty
-    assert result[ObligationKind.VAT7].amount == pln("5755")  # 5 777,60 - 23,00 = 5 754,60 -> 5 755
+    assert result[ObligationKind.INCOME_TAX].amount == pln("3014.40")
+    assert result[ObligationKind.VAT7].amount == pln("5754.60")
 
 
 def test_obligations_come_in_a_fixed_order_with_accounts_and_due_dates() -> None:
@@ -73,7 +73,7 @@ def test_vat_deduction_percentage_limits_input_vat() -> None:
     result = by_kind(
         LumpSumTaxEngine(rules).compute(OCT, [issued_invoice(OCT)], [cost_invoice(OCT, vat="1000")])
     )
-    assert result[ObligationKind.VAT7].amount == pln("5278")  # 5 777,60 - 500 = 5 277,60
+    assert result[ObligationKind.VAT7].amount == pln("5277.60")
 
 
 def test_rules_are_validated_and_sample_rules_are_flagged_unverified() -> None:
@@ -95,7 +95,7 @@ def test_payable_of_a_positive_amount_is_the_amount() -> None:
     st.decimals(min_value="0", max_value="500000", places=2),
     st.decimals(min_value="0", max_value="30", places=2),
 )
-def test_income_tax_is_monotonic_in_revenue_and_whole_zloty(
+def test_income_tax_is_monotonic_in_revenue_and_exact_to_the_grosz(
     revenue: Decimal, rate: Decimal
 ) -> None:
     rules = TaxRules(rate, pln("0"))
@@ -105,7 +105,7 @@ def test_income_tax_is_monotonic_in_revenue_and_whole_zloty(
     low = by_kind(engine.compute(OCT, [invoice], []))[ObligationKind.INCOME_TAX].amount
     high = by_kind(engine.compute(OCT, [bigger], []))[ObligationKind.INCOME_TAX].amount
     assert high.amount >= low.amount
-    assert low.amount == low.amount.to_integral_value()
+    assert low.amount == low.amount.quantize(Decimal("0.01"))
 
 
 @given(st.lists(st.decimals(min_value="0", max_value="1000", places=2), max_size=6))

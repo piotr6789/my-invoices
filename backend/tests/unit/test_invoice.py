@@ -13,6 +13,7 @@ from myinvoices.domain.invoice import (
     InvoiceLine,
     InvoiceStatus,
     InvoiceTemplate,
+    VatMethod,
     compute_totals,
 )
 from myinvoices.domain.money import Currency, Money
@@ -74,6 +75,36 @@ def test_vat_is_computed_per_rate_not_per_line() -> None:
     lines = tuple(line("1", "0.10") for _ in range(3))
     assert sum((ln.vat for ln in lines), pln("0")) == pln("0.06")
     assert compute_totals(lines).vat == pln("0.07")
+
+
+def test_the_two_vat_methods_differ_by_a_grosz_on_fractional_line_vat() -> None:
+    # two lines of 10,10 net at 23%: each line VAT is 2,323 -> 2,32; the rate total is 4,646 -> 4,65
+    lines = (line("1", "10.10"), line("1", "10.10"))
+    per_rate = compute_totals(lines, VatMethod.PER_RATE_SUM)
+    per_line = compute_totals(lines, VatMethod.SUM_OF_LINES)
+    assert per_rate.vat == pln("4.65")
+    assert per_line.vat == pln("4.64")
+    assert per_rate.net == per_line.net == pln("20.20")
+    assert per_rate.gross == pln("24.85")
+    assert per_line.gross == pln("24.84")
+
+
+def test_the_reference_invoice_is_identical_under_both_methods() -> None:
+    assert compute_totals(reference_lines(), VatMethod.SUM_OF_LINES) == compute_totals(
+        reference_lines(), VatMethod.PER_RATE_SUM
+    )
+
+
+def test_invoice_and_template_carry_the_chosen_vat_method() -> None:
+    lines = (line("1", "10.10"), line("1", "10.10"))
+    invoice = Invoice(
+        contractor(), date(2026, 10, 30), date(2026, 10, 30), 14, lines,
+        vat_method=VatMethod.SUM_OF_LINES,
+    )  # fmt: skip
+    assert invoice.totals.vat == pln("4.64")
+    template = InvoiceTemplate.from_invoice(invoice)
+    assert template.vat_method is VatMethod.SUM_OF_LINES
+    assert template.create_draft(date(2026, 11, 30)).totals.vat == pln("4.64")
 
 
 def test_empty_invoice_has_zero_totals() -> None:
@@ -196,6 +227,25 @@ def test_totals_invariants(items: list[tuple[Decimal, Decimal, VatRate]]) -> Non
     # per-rate and per-line VAT can only differ by rounding: at most half a grosz per line
     per_line = Money.sum((ln.vat for ln in lines), Currency.PLN)
     assert abs(totals.vat.amount - per_line.amount) <= Decimal("0.005") * len(lines)
+
+
+@given(
+    st.lists(
+        st.tuples(
+            st.decimals(min_value="0.01", max_value="500", places=2),
+            st.decimals(min_value="0", max_value="9999", places=2),
+        ),
+        min_size=1,
+        max_size=8,
+    )
+)
+def test_sum_of_lines_method_is_exactly_the_sum_of_line_vats(
+    items: list[tuple[Decimal, Decimal]],
+) -> None:
+    lines = [InvoiceLine("x", q, "szt.", Money(p, Currency.PLN), VAT_23) for q, p in items]
+    totals = compute_totals(lines, VatMethod.SUM_OF_LINES)
+    assert totals.vat == Money.sum((ln.vat for ln in lines), Currency.PLN)
+    assert totals.gross == totals.net + totals.vat
 
 
 @given(st.permutations(range(4)))

@@ -15,6 +15,12 @@ Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
 
 ## Still open
 
+- **inFakt VAT rounding check (needed to match inFakt to the grosz):** create one test invoice (a draft or
+  an invoice you will delete) with **two lines of 10,10 zł net at 23% VAT** and look at the VAT total.
+  **4,65 zł** means inFakt sums the net per rate first (`per_rate_sum`); **4,64 zł** means it adds the
+  line VATs (`sum_of_lines`). Tell me the number and I set the default; if a real past invoice of yours
+  ever differed by a grosz from what this app shows, send me its lines too.
+
 - **KSeF authentication** (token vs. certificate) and how/when the owner generates it: needed in Phase 9.
 - **Real tax rules**: lump-sum rate(s), ZUS/health variant, meaning of "ppe" (assumed: lump-sum income tax
   advance). Owner supplies them later; sample rates until then. Under lump-sum tax costs do not reduce
