@@ -15,6 +15,7 @@ dependencies = [
     "alembic>=1.20.1",
     "reportlab>=5.1.3",
     "font-roboto>=0.0.1",
+    "lxml>=6.2.1",
 ]
 
 [dependency-groups]
@@ -70,8 +71,8 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-# ReportLab and the font package ship no type information.
-module = ["reportlab.*", "font_roboto", "myinvoices.pdf.*"]
+# ReportLab, lxml and the font package ship no usable type information.
+module = ["reportlab.*", "font_roboto", "lxml.*", "myinvoices.pdf.*", "myinvoices.integrations.ksef.xsd"]
 ignore_missing_imports = true
 disallow_subclassing_any = false
 disallow_untyped_calls = false

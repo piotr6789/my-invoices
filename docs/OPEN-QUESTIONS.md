@@ -19,9 +19,7 @@ Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
   100% input-VAT deduction (for example vehicle-related costs are often 50%, some invoices are exempt).
   Tell me which of your cost types are deducted at 100%, 50% or 0%, and how inFakt lets you mark it (per
   invoice, per seller?). The engine currently deducts a flat configurable percentage.
-- **Which month does a cost invoice belong to?** Under KSeF the invoice is "received" on the day it gets its
-  KSeF number, which can differ from the issue date. Check in inFakt whether a cost invoice issued at the end
-  of one month but accepted in the next lands in the first or the second month's VAT.
+- ~~Which month does a cost invoice belong to?~~ **Resolved from the official KSeF docs (2026-12-01):** the date of receipt is the day the KSeF number was assigned, so cost invoices belong to the month of that date (`acquisitionDate`). It would still be worth confirming once that inFakt counts them the same way.
 - **Cash-basis VAT sellers** (`P_16` = 1 on a purchase invoice) may change when you can deduct their VAT.
   Does inFakt treat those invoices differently?
 
