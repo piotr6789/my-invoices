@@ -30,6 +30,9 @@ class Settings(BaseSettings):
         default="fake",
         description="KSeF backend: fake (default), test, demo or prod. Real ones need opt-in.",
     )
+    ksef_sync_on_start: bool = Field(
+        default=True, description="Fetch purchase invoices from KSeF once when the app starts"
+    )
     version: str = Field(default="0.1.0", description="Build version, e.g. a git SHA")
 
     @property

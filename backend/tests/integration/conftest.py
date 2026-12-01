@@ -17,6 +17,7 @@ def settings(tmp_path: Path) -> Settings:
         log_level="INFO",
         version="test",
         demo_latency_ms=0,
+        ksef_sync_on_start=False,
     )
 
 

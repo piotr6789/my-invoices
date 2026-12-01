@@ -5,7 +5,6 @@ real services replace it.
 """
 
 import asyncio
-import json
 from decimal import Decimal
 from typing import Annotated, Any
 
@@ -83,53 +82,6 @@ async def dashboard_partial(
 ) -> HTMLResponse:
     await _latency(request)
     return _render(request, "partials/dashboard_content.html", **_dashboard_context(period))
-
-
-# ---- Costs (fetched from KSeF) -----------------------------------------------------------------
-
-
-@router.get("/costs", response_class=HTMLResponse)
-async def costs(
-    request: Request, kind: Annotated[str, Query(alias="filter", pattern="^(all|open)$")] = "all"
-) -> HTMLResponse:
-    late = request.app.state.late_cost_fetched
-    return _render(
-        request,
-        "pages/costs.html",
-        active="costs",
-        page_title="Koszty",
-        filters=proto.COST_FILTERS,
-        selected=kind,
-        items=proto.filter_costs(kind, with_late=late),
-    )
-
-
-@router.get("/partials/costs", response_class=HTMLResponse)
-async def costs_partial(
-    request: Request, kind: Annotated[str, Query(alias="filter", pattern="^(all|open)$")] = "all"
-) -> HTMLResponse:
-    await _latency(request)
-    late = request.app.state.late_cost_fetched
-    return _render(
-        request, "partials/costs_table.html", items=proto.filter_costs(kind, with_late=late)
-    )
-
-
-@router.post("/partials/costs/fetch", response_class=HTMLResponse)
-async def costs_fetch(request: Request) -> HTMLResponse:
-    """Prototype of "Fetch from KSeF": the first call brings one new invoice, later ones none."""
-    await _latency(request)
-    new = not request.app.state.late_cost_fetched
-    request.app.state.late_cost_fetched = True
-    response = _render(
-        request,
-        "partials/costs_table.html",
-        items=proto.filter_costs("all", with_late=True),
-        highlight_new=new,
-    )
-    message = "Pobrano 1 nową fakturę z KSeF" if new else "Brak nowych faktur w KSeF"
-    response.headers["HX-Trigger"] = json.dumps({"toast": message})
-    return response
 
 
 # ---- Month: closing, booking, obligations ------------------------------------------------------

@@ -1,5 +1,6 @@
 """Application factory. Run with ``uvicorn --factory myinvoices.main:create_app``."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -11,12 +12,18 @@ from starlette.middleware.gzip import GZipMiddleware
 from myinvoices.api import health
 from myinvoices.config import Settings, get_settings
 from myinvoices.db.session import make_engine, make_session_factory, run_migrations, session_scope
+from myinvoices.integrations.ksef.factory import (
+    KsefEnvironmentNotEnabledError,
+    build_ksef_client,
+)
+from myinvoices.integrations.ksef.fake import FakeKsefClient
 from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
-from myinvoices.services.demo import seed_demo
+from myinvoices.services.demo import seed_demo, seed_demo_inbox
+from myinvoices.services.ksef_sync import SyncCoordinator
 from myinvoices.web import routes as web_routes
-from myinvoices.web import routes_contractors, routes_invoices
+from myinvoices.web import routes_contractors, routes_costs, routes_invoices
 from myinvoices.web.static_files import VersionedStaticFiles
 from myinvoices.web.templating import build_templates
 
@@ -51,7 +58,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             demo_mode=settings.demo_active,
             ksef_env=settings.ksef_env,
         )
+        startup_sync: asyncio.Task[object] | None = None
+        client = app.state.ksef_client
+        if app.state.session_factory is not None and client is not None:
+            app.state.sync = SyncCoordinator(app.state.session_factory, client, app.state.clock)
+            if settings.demo_active and isinstance(client, FakeKsefClient):
+                seed_demo_inbox(client)
+            if settings.ksef_sync_on_start:
+                startup_sync = asyncio.create_task(asyncio.to_thread(app.state.sync.run, "start"))
         yield
+        if startup_sync is not None:
+            await asyncio.gather(startup_sync, return_exceptions=True)
         if app.state.engine is not None:
             app.state.engine.dispose()
         logger.info("shutdown")
@@ -63,12 +80,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.version, settings.ksef_env, demo_mode=settings.demo_active
     )
     app.state.clock = lambda: datetime.now().astimezone()
-    app.state.late_cost_fetched = False  # prototype state for the KSeF fetch demo
+    app.state.sync = None
+    try:
+        app.state.ksef_client = build_ksef_client(settings.ksef_env, app.state.clock)
+    except KsefEnvironmentNotEnabledError:
+        app.state.ksef_client = None  # features needing KSeF are disabled and say so
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(ObservabilityMiddleware, metrics=metrics)
     app.include_router(health.router)
     app.include_router(routes_invoices.router)
     app.include_router(routes_contractors.router)
+    app.include_router(routes_costs.router)
     app.include_router(web_routes.router)
     app.mount("/static", VersionedStaticFiles(directory=settings.static_dir), name="static")
     return app

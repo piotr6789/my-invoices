@@ -1,0 +1,14 @@
+{# "Last synchronization" chip; polls itself every 2 s while a synchronization is running. #}
+<span id="sync-status"{% if sync_running %} hx-get="/partials/sync-status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if not sync_available %}
+  <span class="pill pill--flat">KSeF wyłączony</span>
+{% elif sync_running %}
+  <span class="pill pill--primary pill--dot pill--pulse">Synchronizacja z KSeF…</span>
+{% elif last_run is none %}
+  <span class="pill pill--flat">Jeszcze nie synchronizowano</span>
+{% elif last_run.status == "error" %}
+  <span class="pill pill--loss pill--dot" title="{{ last_run.problems[0] if last_run.problems }}">Błąd synchronizacji</span>
+{% else %}
+  <span class="pill pill--primary pill--dot">Ostatnia synchronizacja: {{ last_run.finished_at.astimezone().strftime("%d.%m.%Y %H:%M") }} · {{ last_run.new }} now.{% if last_run.problems %} · {{ last_run.problems|length }} do sprawdzenia{% endif %}</span>
+{% endif %}
+</span>

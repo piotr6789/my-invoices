@@ -46,7 +46,6 @@ DASHBOARD_PERIODS = (("3M", "3M"), ("6M", "6M"), ("12M", "Rok"))
 DEFAULT_PERIOD = "6M"
 PERIOD_MONTHS = {"3M": 3, "6M": 6, "12M": 11}  # the year has 11 closed months at TODAY
 
-COST_FILTERS = (("all", "Wszystkie"), ("open", "Nieuwzględnione"))
 REPORT_VIEWS = (("year", "Rok"), ("month", "Miesiąc"))
 
 MONTH_STATES = ("open", "complete", "booked", "stale")
@@ -338,18 +337,6 @@ def build_dashboard(period: str) -> DashboardView:
 
 def all_invoices() -> list[InvoiceRow]:
     return [i for m in reversed(build_year()) for i in reversed(m.invoices)]
-
-
-def all_costs(*, with_late: bool) -> list[CostRow]:
-    items = [c for m in build_year() for c in m.costs]
-    if with_late:
-        items.append(late_cost_invoice())
-    return sorted(items, key=lambda c: c.issued, reverse=True)
-
-
-def filter_costs(kind: str, *, with_late: bool) -> list[CostRow]:
-    items = all_costs(with_late=with_late)
-    return items if kind == "all" else [c for c in items if not c.included]
 
 
 @dataclass(frozen=True)

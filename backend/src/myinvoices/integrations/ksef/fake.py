@@ -61,6 +61,8 @@ class FakeKsefClient:
         self._seen: set[tuple[str, str, str]] = set()
         self._inbox: list[ReceivedInvoice] = []
         self._counter = 0
+        self._fetches = 0
+        self._scheduled: list[tuple[int, ReceivedInvoice]] = []
         self.unavailable = False  # tests flip this to simulate KSeF being down
 
     # -- helpers -------------------------------------------------------------------------------
@@ -123,10 +125,24 @@ class FakeKsefClient:
         self._inbox.append(ReceivedInvoice(number, moment, xml))
         return number
 
+    def deliver_after_fetches(self, xml: bytes, acquired_at: datetime, fetches: int) -> str:
+        """Deliver an invoice only once ``fetches`` fetches happened (a supplier invoicing late)."""
+        number = self._next_number(_identify(xml)[0], acquired_at)
+        self._scheduled.append((fetches, ReceivedInvoice(number, acquired_at, xml)))
+        return number
+
     def fetch_purchase_invoices(self, since: datetime | None) -> FetchResult:
         self._check_available()
+        self._fetches += 1
+        due = [item for item in self._scheduled if item[0] <= self._fetches]
+        self._scheduled = [item for item in self._scheduled if item[0] > self._fetches]
+        stored_now = self._clock()
+        self._inbox.extend(
+            ReceivedInvoice(i.ksef_number, i.acquired_at, i.xml, stored_at=stored_now)
+            for _, i in due
+        )
         invoices = sorted(
-            (i for i in self._inbox if since is None or i.acquired_at > since),
-            key=lambda i: i.acquired_at,
+            (i for i in self._inbox if since is None or i.storage_time >= since),
+            key=lambda i: i.storage_time,
         )
         return FetchResult(invoices, self._clock())

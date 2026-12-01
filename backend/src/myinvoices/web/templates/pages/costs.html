@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import segmented, skeleton_table, button_loader, pill %}
+{% from "components/ui.html" import segmented, skeleton_table, button_loader %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>Koszty</h1>
-    <p>Faktury zakupu pobrane z KSeF</p>
+    <p>Faktury zakupu pobrane z KSeF (tryb: {{ ksef_env }})</p>
   </div>
   <div class="filters">
-    <span class="pill pill--primary pill--dot">Ostatnia synchronizacja: dziś 08:12</span>
-    {{ button_loader("Pobierz z KSeF", "/partials/costs/fetch", "#costs-content", indicator="this, #costs") }}
+    {% include "partials/sync_status.html" %}
+    {% if sync_available %}{{ button_loader("Pobierz z KSeF", "/partials/costs/fetch", "#costs-content", indicator="this, #costs") }}{% endif %}
   </div>
 </header>
 

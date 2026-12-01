@@ -116,7 +116,11 @@ def test_delivered_invoices_are_fetched_in_receipt_order_after_a_point_in_time()
     assert everything.high_water_mark == NOW
     later = fake.fetch_purchase_invoices(NOW - timedelta(days=2))
     assert [i.ksef_number for i in later.invoices] == [second]
-    assert fake.fetch_purchase_invoices(NOW).invoices == []
+    assert fake.fetch_purchase_invoices(NOW + timedelta(seconds=1)).invoices == []
+    # the window starts at the mark inclusively; callers deduplicate by KSeF number
+    assert [
+        i.ksef_number for i in fake.fetch_purchase_invoices(NOW - timedelta(days=1)).invoices
+    ] == [second]
 
 
 def test_delivered_numbers_are_valid_ksef_numbers_for_the_supplier() -> None:
@@ -154,3 +158,15 @@ def test_verification_links_follow_the_documented_format() -> None:
 def test_there_is_no_verification_link_for_the_fake() -> None:
     with pytest.raises(ValueError, match="no QR host"):
         verification_url("fake", SELLER_NIP, date(2026, 12, 31), b"<x/>")
+
+
+def test_a_late_invoice_appears_on_a_later_fetch_with_its_original_receipt_date() -> None:
+    fake = client()
+    receipt = datetime(2026, 11, 29, 9, tzinfo=UTC)
+    number = fake.deliver_after_fetches(purchase_invoice_xml(number="LATE"), receipt, 2)
+    assert fake.fetch_purchase_invoices(None).invoices == []
+    second = fake.fetch_purchase_invoices(None).invoices
+    assert [i.ksef_number for i in second] == [number]
+    assert second[0].acquired_at == receipt  # accounting date stays in November
+    assert second[0].storage_time == NOW  # but it was stored later, so incremental fetches see it
+    assert fake.fetch_purchase_invoices(NOW).invoices == second  # visible from the mark onward
