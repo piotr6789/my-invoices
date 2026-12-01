@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import pill, label_pill, status_pill, included_pill, stat, kpi, segmented, progress, skeleton_table %}
+{% from "components/charts.html" import donut_chart, area_chart, bar_chart %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Biblioteka komponentów</h1>
+    <p>Wszystkie elementy interfejsu w jednym miejscu. Źródło prawdy: <code>tokens.css</code>.</p>
+  </div>
+  {{ label_pill("Dane przykładowe") }}
+</header>
+
+<div class="gallery">
+  <section class="card gallery-section" id="colors" aria-labelledby="h-colors">
+    <h2 id="h-colors">Kolory</h2>
+    <div class="swatches">
+      {% for name in tokens %}
+      <div class="swatch"><div class="swatch-chip" style="background: var(--{{ name }})"></div>--{{ name }}</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card gallery-section" id="typography" aria-labelledby="h-type">
+    <h2 id="h-type">Typografia</h2>
+    <div class="type-sample">
+      <span class="stat-value">30 897,60 zł</span>
+      <h1>Nagłówek strony</h1>
+      <h2>Nagłówek sekcji</h2>
+      <h3>Nagłówek karty</h3>
+      <p>Treść podstawowa: wszystkie liczby używają cyfr tabelarycznych, więc kolumny się wyrównują.</p>
+      <p class="muted">Tekst pomocniczy: ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ</p>
+    </div>
+  </section>
+
+  <div class="gallery-grid">
+    <section class="card gallery-section" id="pills" aria-labelledby="h-pills">
+      <h2 id="h-pills">Wyniki i etykiety</h2>
+      <div class="stack">
+        {{ pill(invoices[0].change) }}
+        {{ pill(invoices[1].change) }}
+        {{ pill(invoices[2].change) }}
+        {{ label_pill("Etykieta") }}
+        {{ pill(invoices[0].change, size="lg") }}
+      </div>
+    </section>
+
+    <section class="card gallery-section" id="status" aria-labelledby="h-status">
+      <h2 id="h-status">Statusy</h2>
+      <div class="stack">
+        {{ status_pill("draft") }}{{ status_pill("sent") }}{{ status_pill("paid") }}
+        {{ included_pill(true) }}{{ included_pill(false) }}
+      </div>
+    </section>
+
+    <section class="card gallery-section" id="stat" aria-labelledby="h-stat">
+      <h2 id="h-stat">Wartość</h2>
+      {% call stat("Do zapłaty", invoices[0].gross|money, invoices[0].change) %}<span class="muted">od poprzedniego miesiąca</span>{% endcall %}
+    </section>
+
+    <section class="card gallery-section" id="kpi" aria-labelledby="h-kpi">
+      <h2 id="h-kpi">Karta KPI</h2>
+      {{ kpi("Przychód netto", invoices[1].gross|money, note="w wybranym okresie") }}
+    </section>
+
+    <section class="card gallery-section" id="segmented" aria-labelledby="h-seg">
+      <h2 id="h-seg">Wybór okresu</h2>
+      {{ segmented("Okres", periods, "6M") }}
+    </section>
+
+    <section class="card gallery-section" id="progress" aria-labelledby="h-prog">
+      <h2 id="h-prog">Udział</h2>
+      {{ progress(62, 1) }}
+      <div style="height:var(--space-3)"></div>
+      {{ progress(28, 2) }}
+      <div style="height:var(--space-3)"></div>
+      {{ progress(10, 3) }}
+    </section>
+  </div>
+
+  <section class="card gallery-section" id="forms" aria-labelledby="h-forms">
+    <h2 id="h-forms">Formularze i przyciski</h2>
+    <div class="form-grid">
+      <div class="field"><label for="g-text">Pole tekstowe</label><input id="g-text" class="input" value="Rozwój oprogramowania"></div>
+      <div class="field"><label for="g-num">Pole liczbowe</label><input id="g-num" class="input input--num" value="168,00"></div>
+      <div class="field"><label for="g-sel">Lista wyboru</label><select id="g-sel" class="input"><option>23%</option><option>8%</option><option>zw</option></select></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn--primary" type="button" data-toast="Zapisano zmiany">Główny</button>
+      <button class="btn" type="button">Drugorzędny</button>
+      <button class="btn btn--ghost" type="button">Cichy</button>
+      <button class="btn btn--primary" type="button" disabled>Nieaktywny</button>
+      <button class="btn btn--primary htmx-request" type="button"><span class="btn-spinner" aria-hidden="true"></span>Ładowanie</button>
+    </div>
+  </section>
+
+  <div class="gallery-grid">
+    <section class="card gallery-section" id="donut" aria-labelledby="h-donut">
+      <h2 id="h-donut">Wykres kołowy</h2>
+      {% call donut_chart(donut_geo, donut_labels, "Podział wpłat: 46% na rękę, 12% ryczałt, 10% ZUS, 20% VAT, 12% koszty") %}
+        {{ pill(invoices[0].change, size="lg") }}
+        <span class="muted">od początku</span>
+      {% endcall %}
+    </section>
+
+    <section class="card gallery-section" id="bars" aria-labelledby="h-bars">
+      <h2 id="h-bars">Słupki: przychód miesięczny</h2>
+      {{ bar_chart(bars, months, 480, 160, "Przychód w kolejnych miesiącach roku", current=10) }}
+    </section>
+  </div>
+
+  <section class="card gallery-section" id="area" aria-labelledby="h-area">
+    <h2 id="h-area">Wykres wartości w czasie</h2>
+    {{ area_chart(area_geo, area_series, "gallery", "Wartość w ciągu ostatnich 60 dni") }}
+  </section>
+
+  <section class="card gallery-section" id="table" aria-labelledby="h-table">
+    <h2 id="h-table">Tabela</h2>
+    <div class="table-wrap">
+      <table class="table table--rows">
+        <thead><tr><th>Numer</th><th>Nabywca</th><th class="num-col">Brutto</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for i in invoices %}
+          <tr><td class="cell-main">{{ i.number }}</td><td>{{ i.buyer }}</td><td class="num-col num">{{ i.gross|money }}</td><td>{{ status_pill("sent") }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card gallery-section" id="stepper" aria-labelledby="h-stepper">
+    <h2 id="h-stepper">Etapy miesiąca</h2>
+    <ol class="stepper" style="list-style:none;margin:0;padding:0">
+      <li class="step" data-state="done">Wystaw faktury<span>Wszystkie wystawione</span></li>
+      <li class="step" data-state="current">Zamknij miesiąc<span>Oznacz jako kompletny</span></li>
+      <li class="step" data-state="idle">Zaksięguj<span>Policzy podatki</span></li>
+    </ol>
+  </section>
+
+  <section class="card gallery-section" id="obligation" aria-labelledby="h-obl">
+    <h2 id="h-obl">Zobowiązanie</h2>
+    <article class="card obligation">
+      <span class="obligation-type">VAT-7: Podatek VAT</span>
+      <strong class="obligation-amount num">{{ invoices[2].gross|money }}</strong>
+      <dl class="obligation-meta"><div><dt>Termin</dt><dd>25.12.2026</dd></div></dl>
+      <div class="account"><span>00 0000 0000 0000 0000 0000 0000</span><button type="button" class="copy-btn" data-copy="demo">Kopiuj</button></div>
+    </article>
+  </section>
+
+  <div class="gallery-grid">
+    <section class="card gallery-section" id="loading" aria-labelledby="h-loading">
+      <h2 id="h-loading">Ładowanie</h2>
+      {{ skeleton_table(3, 4) }}
+    </section>
+
+    <section class="card gallery-section" id="states" aria-labelledby="h-states">
+      <h2 id="h-states">Stany</h2>
+      <div class="notice">Pobrano nową fakturę kosztową. Zaksięguj miesiąc ponownie.</div>
+      <div class="empty-state"><h2>Brak danych</h2><p>Nie ma jeszcze faktur w tym widoku.</p></div>
+      <div class="error-state"><h2>Nie udało się wczytać danych</h2><p>Sprawdź połączenie i spróbuj ponownie.</p>
+        <button class="btn btn--primary" type="button" data-toast="Ponawiam próbę…">Spróbuj ponownie</button></div>
+    </section>
+  </div>
+
+  <section class="card gallery-section" id="icons" aria-labelledby="h-icons">
+    <h2 id="h-icons">Ikony</h2>
+    <div class="stack">
+      {% for icon in ["i-grid", "i-file", "i-inbox", "i-calendar", "i-chart", "i-sliders", "i-sun", "i-moon", "i-check"] %}
+      <svg class="icon" role="img" aria-label="{{ icon }}"><use href="#{{ icon }}"/></svg>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
