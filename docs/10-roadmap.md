@@ -51,15 +51,15 @@ Goal: agree on the look before building features. Light pastel blue, calm, airy,
 ## Phase 2 — Domain model and calculation engine (pure, no I/O)
 Goal: correct invoice and tax math, exhaustively tested, independent of framework and KSeF.
 
-- [ ] Entities: `Contractor`, `Invoice`, `InvoiceLine`, `InvoiceTemplate`, `Period` (month), `CostInvoice`
-- [ ] Invoice math: net/VAT/gross per line and per VAT rate, rounding rules, amount in words (PL)
-- [ ] Numbering: `n/MM/YYYY` sequence per month, gap/duplicate detection ❓ (confirm scheme)
-- [ ] Tax engine behind interfaces: VAT-7 (output − input VAT), lump-sum income tax (rate per
+- [x] Entities: `Contractor`, `Invoice`, `InvoiceLine`, `InvoiceTemplate`, `Period` (month), `CostInvoice`
+- [x] Invoice math: net/VAT/gross per line and per VAT rate, rounding rules, amount in words (PL)
+- [x] Numbering: `n/MM/YYYY` sequence per month, gap/duplicate detection ❓ (confirm scheme)
+- [x] Tax engine behind interfaces: VAT-7 (output − input VAT), lump-sum income tax (rate per
       activity), ZUS social, health contribution ❓ (rules supplied by owner, sample rates until then)
-- [ ] Obligation model: type, amount, due date, payee account, status (due/paid)
-- [ ] Booking model with **revisions** (a re-booking creates revision N+1 and a diff)
-- [ ] `docs/03-calculations.md` with every rule tagged `verified`/`unverified`
-- [ ] Hypothesis invariants (Σ lines = totals, VAT never negative on sales, re-booking idempotent
+- [x] Obligation model: type, amount, due date, payee account, status (due/paid)
+- [x] Booking model with **revisions** (a re-booking creates revision N+1 and a diff)
+- [x] `docs/03-calculations.md` with every rule tagged `verified`/`unverified`
+- [x] Hypothesis invariants (Σ lines = totals, VAT never negative on sales, re-booking idempotent
       with unchanged inputs, revision diff = difference of sums)
 
 ## Phase 3 — Persistence and invoicing (without KSeF)

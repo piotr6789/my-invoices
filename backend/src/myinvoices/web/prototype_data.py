@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
+from myinvoices.domain.invoice import InvoiceLine, compute_totals
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.vat import VAT_0, VAT_5, VAT_8, VAT_23, VatRate
 
@@ -494,14 +495,15 @@ class Totals:
 
 
 def calculate_totals(lines: list[LineInput]) -> Totals:
-    net = _total([line.net for line in lines])
-    vat = _total([line.vat for line in lines])
-    grouped: dict[str, tuple[Money, Money]] = {}
-    for line in lines:
-        n, v = grouped.get(line.vat_label, (pln(0), pln(0)))
-        grouped[line.vat_label] = (n + line.net, v + line.vat)
-    by_rate = [(label, n, v) for label, (n, v) in grouped.items()]
-    return Totals(net, vat, net + vat, by_rate)
+    """Totals through the real domain math; lines that are not valid yet (qty 0) are skipped."""
+    valid = [
+        InvoiceLine(line.name or "-", line.quantity, line.unit, pln(line.unit_net), line.vat_rate)
+        for line in lines
+        if line.quantity > 0 and line.unit_net >= 0
+    ]
+    totals = compute_totals(valid)
+    by_rate = [(s.vat_rate.label, s.net, s.vat) for s in totals.by_rate]
+    return Totals(totals.net, totals.vat, totals.gross, by_rate)
 
 
 DEFAULT_LINES = (
