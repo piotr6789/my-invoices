@@ -24,17 +24,17 @@ Goal: an empty-but-professional app that builds, is tested, deploys itself and i
       (blocks NIPs, IBANs, tokens, PDFs/XMLs outside fixtures, `Co-Authored-By` trailers)
 - [x] CI on GitHub-hosted runners: lint, types, tests+coverage, Docker build + smoke test,
       `pip-audit`, gitleaks; PR template, issue templates, CODEOWNERS, Dependabot
-- [ ] **Continuous deployment (ADR-0002)**, modelled on `my-offers-agent-ai` (Windows, PowerShell):
-  - [ ] Dedicated runner for this repo (`C:ctions-runner-invoices`, label `my-invoices`), started
+- [x] **Continuous deployment (ADR-0002)**, modelled on `my-offers-agent-ai` (Windows, PowerShell):
+  - [x] Dedicated runner for this repo (`C:ctions-runner-invoices`, label `my-invoices`), started
         hidden at sign-in via a Startup-folder shortcut; connects out only, no open ports
-  - [ ] Separate production folder `C:\projekty\my-invoices-prod` (`.env`, `data/`) pointed to by the
+  - [x] Separate production folder `C:\projekty\my-invoices-prod` (`.env`, `data/`) pointed to by the
         repo variable `INVOICES_HOME`; compose refuses to start without it, so a dev checkout can
         never replace the running app by accident
-  - [ ] `deploy.yml` on push to `main` (+ `workflow_dispatch`), never on PRs: load PATH from the
+  - [x] `deploy.yml` on push to `main` (+ `workflow_dispatch`), never on PRs: load PATH from the
         registry, check prod folder, run tests, SHA-tagged build, `docker compose up -d`, wait for
         `/ready`, then prune old images; on failure keep/restore the previous container (rollback)
-  - [ ] Pre-deploy backup of the production `data/`
-  - [ ] Control-flow tests of the deploy logic
+  - [x] Pre-deploy backup of the production `data/`
+  - [x] Control-flow tests of the deploy logic
 
 ## Phase 1 — Design system and clickable prototype (owner gate)
 Goal: agree on the look before building features. Light pastel blue, calm, airy, few icons.
