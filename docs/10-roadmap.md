@@ -83,20 +83,20 @@ owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 - [x] ADR-0004: own thin `httpx` client behind an interface vs. community SDK; official docs, OpenAPI and FA(3) XSD analysed (`docs/04-ksef.md`)
 - [x] `KsefClient` interface with `FakeKsefClient` as the default (validates like KSeF, rejects duplicates, issues checksummed numbers); config for FAKE / TEST / DEMO / PROD,
       real environments gated behind explicit opt-in + UI banner
-- [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
+- [ ] (needs owner go-ahead) HTTP client: authentication (token or certificate ❓), secure local secret storage, token refresh
 - [x] FA(3) XML builder from the domain invoice + **XSD validation** before sending (XSD vendored, offline validator, KSeF technical rules, KSeF number check; builder matches the inFakt structure; exempt rate refused explicitly)
-- [ ] Send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
+- [ ] (needs owner go-ahead) HTTP send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
       KSeF number stored on the invoice; retries and idempotency; clear error mapping to the UI
-- [ ] Invoice states: draft → issued → sending → accepted / rejected (with reason)
-- [ ] Fetch cost invoices: incremental sync (high-water mark), metadata query + XML download,
+- [x] Invoice states: none → pending → accepted / rejected (with reason), resend after rejection (fake client)
+- [x] Fetch cost invoices (fake client): incremental sync with high water mark, idempotent by KSeF number, namespace-aware parser;
       parse FA(3) into `CostInvoice`, deduplicate by KSeF number
       (parse namespace-aware; per-rate VAT, exempt amounts, gross-only lines, KSeF acceptance date; see
       the sample findings in `docs/04-ksef.md`)
-- [ ] **Sync on app start** (background task, non-blocking, visible progress) + manual
+- [x] **Sync on app start** (background task, non-blocking, status chip) + manual
       "Fetch from KSeF" button with loader and result toast ("3 new")
-- [ ] Rate-limit/backoff handling, sync log table, failures never lose data
+- [x] Rate-limit/outage handling, sync run log table, failures never lose data (HTTP backoff comes with the real client)
 - [ ] Contract tests against recorded KSeF responses (respx) + opt-in live tests on TEST env
-- [ ] Costs list: all fetched invoices with "included in booking" marker
+- [x] Costs list: all fetched invoices with "included in booking" marker
 
 ## Phase 5 — Month closing, booking and obligations
 Goal: the core monthly ritual from the requirements.
