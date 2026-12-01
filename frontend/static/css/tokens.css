@@ -11,19 +11,19 @@
 
 :root {
   /* Surfaces: airy, blue-tinted whites */
-  --bg: light-dark(#F3F8FE, #172435);
-  --surface: light-dark(#FFFFFF, #1F3149);
-  --surface-2: light-dark(#E9F2FC, #29405C);
-  --border: light-dark(#DAE6F4, #38557A);
+  --bg: light-dark(#F3F8FE, #1D2C40);
+  --surface: light-dark(#FFFFFF, #263A54);
+  --surface-2: light-dark(#E9F2FC, #31496A);
+  --border: light-dark(#DAE6F4, #43638A);
 
   /* Text */
   --text: light-dark(#12253B, #EAF2FB);
-  --text-muted: light-dark(#4F657F, #9CB3CC);
+  --text-muted: light-dark(#4F657F, #B0C4DB);
 
   /* Accent: pastel sky blue fills with dark navy text; darker blue only where text sits on white */
   --primary: light-dark(#8EC5F7, #7DB8F0);
   --on-primary: light-dark(#0F2A47, #0B1B2D);
-  --primary-soft: light-dark(#E3F0FD, #2B4B72);
+  --primary-soft: light-dark(#E3F0FD, #345A86);
   --on-primary-soft: light-dark(#1F5C9E, #BBDDFB);
   --link: light-dark(#2563A8, #8EC5F7);
 
@@ -45,8 +45,8 @@
 
   --shadow-color: light-dark(rgb(18 37 59 / 0.08), rgb(0 0 0 / 0.45));
   --shadow-sm: 0 1px 2px var(--shadow-color), 0 8px 24px -12px var(--shadow-color);
-  --skeleton-base: light-dark(#E6EFFA, #29405C);
-  --skeleton-shine: light-dark(#F5FAFF, #38557A);
+  --skeleton-base: light-dark(#E6EFFA, #31496A);
+  --skeleton-shine: light-dark(#F5FAFF, #43638A);
 
   /* Typography */
   --font-sans: "Plus Jakarta Sans Variable", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
