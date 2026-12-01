@@ -133,8 +133,10 @@ compose profile, mirroring my-portfolio.
 - [ ] Accessibility pass (contrast, keyboard, focus, reduced motion), responsive layouts
 - [ ] End-to-end browser tests (Playwright) for the monthly ritual, visual regression snapshots
 - [ ] Performance audit against budgets (LCP/INP/CLS)
-- [ ] Backup & restore of `data/` (scheduled, tested), data export
-- [ ] Security review (local-only bind, headers, secrets handling, dependency audit)
+- [x] Backup & restore of the database (scheduled daily, verified, CLI restore tested)
+- [ ] Data export (CSV of invoices and costs)
+- [x] Security headers and strict CSP
+- [ ] Security review (local-only bind, secrets handling, dependency audit)
 
 ## Phase 9 — Production cutover and publication
 - [ ] Parallel run: one or two months with this app next to inFakt (invoices still issued in inFakt),

@@ -92,9 +92,12 @@ def test_text_assets_are_gzipped_and_fonts_have_the_right_type(client: TestClien
 
 def test_theme_script_runs_before_styles_to_avoid_a_flash(client: TestClient) -> None:
     html = client.get("/").text
-    assert html.index("localStorage") < html.index("tokens.css")
-    assert 'get("theme")' in html
-    assert 'get("motion") === "off"' in html
+    assert html.index("js/theme-init.js") < html.index("tokens.css")
+    assert "defer" not in html[html.index("theme-init.js") - 60 : html.index("theme-init.js") + 60]
+    script = client.get("/static/js/theme-init.js").text
+    assert "localStorage" in script
+    assert 'get("theme")' in script
+    assert 'get("motion") === "off"' in script
 
 
 def test_static_requests_are_not_logged_at_info(
