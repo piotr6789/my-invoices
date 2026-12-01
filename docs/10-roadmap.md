@@ -112,11 +112,11 @@ Goal: the core monthly ritual from the requirements.
 - [x] Audit trail of bookings (who/when/inputs), immutable revisions
 
 ## Phase 6 — Reports
-- [ ] Monthly summary: revenue, costs, profit, taxes, contributions, net in hand
-- [ ] Yearly summary: same per month + totals, charts, comparison with previous year
-- [ ] Per-contractor breakdown, hours and effective hourly rate
-- [ ] Lump-sum revenue threshold tracker for contribution brackets ❓
-- [ ] CSV/PDF export of summaries
+- [x] Monthly summary: revenue, costs, profit, taxes, contributions, net in hand
+- [x] Yearly summary: same per month + totals, charts, comparison with previous year
+- [x] Per-contractor breakdown, hours and effective hourly rate
+- [ ] Lump-sum revenue threshold tracker for contribution brackets ❓ (moved to Phase 10: needs the owner's rules)
+- [x] CSV export of the yearly summary (PDF export deferred to Phase 8 polish)
 
 ## Phase 7 — Monitoring
 Free and self-hosted (`docs/11-monitoring.md`): Prometheus + Grafana + Loki/Alloy behind a
@@ -153,6 +153,7 @@ Deliberately postponed by the owner until every other phase is done.
       per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
       due dates and holidays, ZUS schedule, accounting-month rules at month boundaries
 - [ ] Compare several real months against inFakt, then mark the rules `verified` in `docs/03-calculations.md`
+- [ ] Lump-sum revenue threshold tracker for contribution brackets (carried over from Phase 6)
 - [ ] Add regression tests for every rule changed
 
 ---

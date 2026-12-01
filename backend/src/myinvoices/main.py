@@ -28,6 +28,7 @@ from myinvoices.web import (
     routes_costs,
     routes_invoices,
     routes_month,
+    routes_reports,
     routes_tax,
 )
 from myinvoices.web.static_files import VersionedStaticFiles
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_costs.router)
     app.include_router(routes_month.router)
     app.include_router(routes_tax.router)
+    app.include_router(routes_reports.router)
     app.include_router(web_routes.router)
     app.mount("/static", VersionedStaticFiles(directory=settings.static_dir), name="static")
     return app

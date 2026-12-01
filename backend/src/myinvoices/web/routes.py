@@ -30,7 +30,6 @@ router = APIRouter(include_in_schema=False)
 
 PeriodQuery = Annotated[str, Query(pattern="^(3M|6M|12M)$")]
 CostFilter = Annotated[str, Query(pattern="^(all|open)$")]
-ReportView = Annotated[str, Query(pattern="^(year|month)$")]
 
 
 def _render(request: Request, template: str, **context: Any) -> HTMLResponse:
@@ -81,39 +80,6 @@ async def dashboard_partial(
 ) -> HTMLResponse:
     await _latency(request)
     return _render(request, "partials/dashboard_content.html", **_dashboard_context(period))
-
-
-# ---- Reports -----------------------------------------------------------------------------------
-
-
-def _report_context(view: str) -> dict[str, Any]:
-    report = proto.build_report(view)
-    geo, labels = _split_geometry(report.split)
-    return {
-        "report": report,
-        "views": proto.REPORT_VIEWS,
-        "donut_geo": geo,
-        "donut_labels": labels,
-        "bars": bar_chart(report.revenue_series, width=480, height=240),
-        "bar_labels": report.month_labels,
-    }
-
-
-@router.get("/reports", response_class=HTMLResponse)
-async def reports(request: Request, view: ReportView = "year") -> HTMLResponse:
-    return _render(
-        request,
-        "pages/reports.html",
-        active="reports",
-        page_title="Raporty",
-        **_report_context(view),
-    )
-
-
-@router.get("/partials/reports", response_class=HTMLResponse)
-async def reports_partial(request: Request, view: ReportView = "year") -> HTMLResponse:
-    await _latency(request)
-    return _render(request, "partials/reports_content.html", **_report_context(view))
 
 
 # ---- Design gallery ----------------------------------------------------------------------
