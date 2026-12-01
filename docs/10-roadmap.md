@@ -138,19 +138,31 @@ compose profile, mirroring my-portfolio.
 - [x] Security headers and strict CSP
 - [x] Security review (`docs/12-security.md`)
 
-## Phase 9 — Production cutover and publication
-- [ ] Parallel run: one or two months with this app next to inFakt (invoices still issued in inFakt),
-      comparing every number; first real KSeF send on TEST only with the owner's go-ahead
-- [ ] Owner reviews tax logic with an accountant (or against inFakt) → rules marked `verified`
-- [ ] Switch `KSEF_ENV=prod`, issue first real invoice with the owner watching
-- [ ] Retire inFakt (owner's goal: replace it completely)
-- [ ] Public-readiness: README showpiece (architecture diagram, screenshots on demo data, badges),
-      LICENSE, SECURITY.md, history audit; publish from a **fresh repo with squashed history** if
-      anything sensitive ever touched history (see PROGRESS "before going public")
-- [ ] Make repo public, enable branch protection and runner approval rules
+## Phase 9 — Cutover and publication
+Owner decision (2026-12-01): **nothing is sent to KSeF until the tax calculations are calibrated**
+(Phase 10). The owner must be certain the app computes ZUS, lump-sum tax and VAT-7 correctly first.
+So Phase 9 is split: what can be prepared now, and what is gated on Phase 10.
 
-## Phase 10 — Tax policy review (last phase, owner-requested)
-Deliberately postponed by the owner until every other phase is done.
+Prepared now (no KSeF writes):
+- [x] Parallel-run tooling: the month screen takes the amounts shown by inFakt and compares them
+      with the computed obligations (agreement or difference), stored in `data/` only
+- [x] History audit (`scripts/history_audit.py`): scans every commit, added line and message with
+      the privacy rules; clean at the time of writing, reviewed false positives are listed
+- [x] Public-readiness: README with status, features and demo screenshots (`scripts/screenshots.py`,
+      synthetic data only), `docs/PUBLISHING.md` (fresh-history procedure), SECURITY.md
+- [x] Layout shift on pages with Polish text fixed (latin-ext font preloaded)
+
+Gated on Phase 10 (calibration) and the owner's explicit go-ahead:
+- [ ] Parallel run on real months: compare every number with inFakt, first on the real read-only
+      KSeF data, until the differences are explained
+- [ ] First real KSeF send on TEST only, then `KSEF_ENV=prod` with the owner watching
+- [ ] Retire inFakt (owner's goal: replace it completely)
+- [ ] Choose the license, publish from a fresh repo (see `docs/PUBLISHING.md`), enable branch
+      protection and runner approval rules
+
+## Phase 10 — Tax policy review and calibration (next; gates the KSeF send)
+Postponed by the owner until the other phases were done; now the blocker for sending anything to
+KSeF. Use the inFakt comparison on the month screen as the working tool.
 - [ ] Revisit how ZUS, ryczałt and VAT-7 are calculated, together with the owner: rounding rules,
       per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
       due dates and holidays, ZUS schedule, accounting-month rules at month boundaries

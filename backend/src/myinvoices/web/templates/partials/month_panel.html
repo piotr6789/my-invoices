@@ -135,6 +135,31 @@
   </section>
   {% endif %}
 
+
+  {% if o.obligations or o.preview %}
+  <section class="card" aria-labelledby="h-ref">
+    <div class="card-head"><h2 id="h-ref">Porównanie z inFakt</h2><span class="muted">Wpisz kwoty z inFakt, aby sprawdzić wyliczenia</span></div>
+    <form class="form-grid" hx-post="/partials/month/reference" hx-target="#month-content" hx-indicator="#month">
+      <input type="hidden" name="period" value="{{ period_key }}">
+      {% for kind, enum, name in reference_fields %}
+      <div class="field"><label for="ref-{{ kind }}">{{ name }} w inFakt (zł)</label>
+        <input id="ref-{{ kind }}" class="input num" name="{{ kind }}" inputmode="decimal" value="{{ o.reference.get(enum, '') }}"></div>
+      {% endfor %}
+      <div class="field"><span class="field-spacer" aria-hidden="true">&nbsp;</span><button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Zapisz i porównaj</button></div>
+    </form>
+    {% set rows = o.comparison() %}
+    {% if rows %}
+    <div class="diff">
+      {% for kind, ours, theirs, delta in rows %}
+      <div class="diff-row"><strong>{{ titles[kind][0] }}</strong>
+        <span class="num">aplikacja {{ ours|num }} · inFakt {{ theirs|num }} ·
+          {% if delta == 0 %}<span class="pill pill--gain">zgodne</span>{% else %}<span class="pill pill--{{ 'warn' if delta|abs <= 1 else 'loss' }}">różnica {{ delta|num }} zł</span>{% endif %}</span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if o.history %}
   <section class="card" aria-labelledby="h-history">
     <div class="card-head"><h2 id="h-history">Historia księgowań</h2><span class="muted">Rewizje są niezmienne</span></div>

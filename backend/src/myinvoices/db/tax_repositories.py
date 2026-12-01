@@ -15,6 +15,7 @@ from myinvoices.db.models import (
     MonthStateRow,
     ObligationPaymentRow,
     PayeeAccountRow,
+    ReferenceFigureRow,
     TaxSettingsRow,
     ZusEntryRow,
 )
@@ -247,5 +248,37 @@ class PaymentRepository:
             return
         row = row or ObligationPaymentRow(year=period.year, month=period.month, kind=kind.value)
         row.paid_at = when
+        self.session.add(row)
+        self.session.flush()
+
+
+class ReferenceRepository:
+    """Amounts entered from inFakt, to compare with what this app computes."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def get(self, period: Period) -> dict[ObligationKind, Decimal]:
+        rows = self.session.scalars(
+            select(ReferenceFigureRow).where(
+                ReferenceFigureRow.year == period.year, ReferenceFigureRow.month == period.month
+            )
+        )
+        return {ObligationKind(r.kind): Decimal(r.amount) for r in rows}
+
+    def set(self, period: Period, kind: ObligationKind, amount: Decimal | None) -> None:
+        row = self.session.scalar(
+            select(ReferenceFigureRow).where(
+                ReferenceFigureRow.year == period.year,
+                ReferenceFigureRow.month == period.month,
+                ReferenceFigureRow.kind == kind.value,
+            )
+        )
+        if amount is None:
+            if row is not None:
+                self.session.delete(row)
+            return
+        row = row or ReferenceFigureRow(year=period.year, month=period.month, kind=kind.value)
+        row.amount = format(amount, "f")
         self.session.add(row)
         self.session.flush()

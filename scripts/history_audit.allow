@@ -1,0 +1,10 @@
+# Reviewed false positives for scripts/history_audit.py: "<commit prefix>: <finding>".
+# Each is a placeholder value or a bot sign-off, never real data (checked by hand).
+1ea52dceaf: backend/src/myinvoices/domain/contractor.py: NIP in dashed form
+21848f86d3: backend/src/myinvoices/web/templates/pages/design.html: Polish bank account (NRB)
+5f8b8bc19c: backend/src/myinvoices/web/templates/pages/settings.html: NIP in dashed form
+b01e54b241: CLAUDE.md: NIP (tax id) next to 'NIP'
+8591e0925f: message: e-mail address
+8591e0925f: message contains an e-mail address
+b584093f08: message: e-mail address
+b584093f08: message contains an e-mail address

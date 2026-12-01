@@ -9,7 +9,7 @@ revision only when the inputs changed (domain/booking.py, ADR-0005).
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -22,6 +22,7 @@ from myinvoices.db.tax_repositories import (
     MonthRepository,
     PayeeAccountRepository,
     PaymentRepository,
+    ReferenceRepository,
     TaxSettingsRepository,
     ZusRepository,
 )
@@ -88,6 +89,21 @@ class MonthOverview:
     obligations: list[ObligationView]
     preview: list[ObligationView]  # what booking would compute now (empty when nothing to book)
     history: list[BookingRevision]
+    reference: dict[ObligationKind, Decimal] = field(default_factory=dict)
+
+    def comparison(self) -> list[tuple[ObligationKind, Decimal, Decimal, Decimal]]:
+        """(kind, ours, inFakt, difference) for every obligation with a reference amount."""
+        shown = self.obligations or self.preview
+        return [
+            (
+                v.obligation.kind,
+                v.obligation.amount.amount,
+                self.reference[v.obligation.kind],
+                v.obligation.amount.amount - self.reference[v.obligation.kind],
+            )
+            for v in shown
+            if v.obligation.kind in self.reference
+        ]
 
 
 class MonthService:
@@ -97,6 +113,7 @@ class MonthService:
         self.months = MonthRepository(session)
         self.bookings = BookingRepository(session)
         self.payments = PaymentRepository(session)
+        self.references = ReferenceRepository(session)
         self.accounts = PayeeAccountRepository(session)
         self.deductions = DeductionRuleRepository(session)
         self.settings = TaxSettingsRepository(session)
@@ -198,6 +215,7 @@ class MonthService:
             obligations,
             preview,
             history,
+            self.references.get(period),
         )
 
     def periods(self) -> list[Period]:
@@ -260,6 +278,12 @@ class MonthService:
         if not self.bookings.history(period):
             raise ServiceError("Najpierw zaksięguj miesiąc")
         self.payments.set_paid(period, kind, self.clock() if paid else None)
+
+    def set_reference(self, period: Period, kind: ObligationKind, amount: Decimal | None) -> None:
+        """Remember what inFakt shows for an obligation (None clears it)."""
+        if amount is not None and abs(amount) > Decimal(10) ** 9:
+            raise ServiceError("Kwota jest poza zakresem")
+        self.references.set(period, kind, amount)
 
     def set_cost_deduction(self, ksef_number: str, percent: Decimal | None) -> None:
         if percent is not None and not Decimal(0) <= percent <= Decimal(100):

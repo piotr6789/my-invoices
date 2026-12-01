@@ -27,6 +27,11 @@ OBLIGATION_TITLES = {
     ObligationKind.INCOME_TAX: ("Ryczałt", "zaliczka na podatek dochodowy"),
     ObligationKind.VAT7: ("VAT-7", "deklaracja VAT"),
 }
+REFERENCE_FIELDS = (
+    ("zus", ObligationKind.ZUS, "ZUS"),
+    ("income_tax", ObligationKind.INCOME_TAX, "Ryczałt"),
+    ("vat7", ObligationKind.VAT7, "VAT-7"),
+)
 STEPS = ("Wystaw faktury", "Oznacz miesiąc jako kompletny", "Zaksięguj")
 STEP_HINTS = ("sprzedaż i koszty", "wszystkie faktury wystawione", "podatki do zapłaty")
 _STEP_DONE = {
@@ -66,6 +71,7 @@ def _context(service: MonthService, period: Period, today_period: Period) -> dic
         "is_current": period == today_period,
         "steps": _steps(overview.status),
         "titles": OBLIGATION_TITLES,
+        "reference_fields": REFERENCE_FIELDS,
         "days_left": days,
         "status": overview.status.value,
     }
@@ -214,6 +220,45 @@ def deduction(
     except ServiceError as error:
         return _respond(request, session, now, today, target, str(error), error=True)
     return _respond(request, session, now, today, target, "Procent odliczenia VAT zapisany")
+
+
+@router.post("/partials/month/reference", response_class=HTMLResponse)
+def reference(
+    request: Request,
+    session: DbSession,
+    now: Now,
+    today: Today,
+    period: PeriodForm,
+    zus: Annotated[str, Form()] = "",
+    income_tax: Annotated[str, Form()] = "",
+    vat7: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    target = Period.parse(period)
+    service = _service(request, session, now)
+    try:
+        for kind, raw in (
+            (ObligationKind.ZUS, zus),
+            (ObligationKind.INCOME_TAX, income_tax),
+            (ObligationKind.VAT7, vat7),
+        ):
+            service.set_reference(target, kind, _parse_amount(raw))
+    except ServiceError as error:
+        session.rollback()
+        return _respond(request, session, now, today, target, str(error), error=True)
+    return _respond(request, session, now, today, target, "Kwoty z inFakt zapisane")
+
+
+def _parse_amount(raw: str) -> Decimal | None:
+    text = raw.strip().replace(chr(0xA0), "").replace(" ", "").replace(",", ".")
+    if not text:
+        return None
+    try:
+        value = Decimal(text)
+    except InvalidOperation as error:
+        raise ServiceError("Kwota z inFakt musi być liczbą") from error
+    if not value.is_finite():
+        raise ServiceError("Kwota z inFakt musi być liczbą")
+    return value
 
 
 def _parse_percent(raw: str) -> Decimal | None:

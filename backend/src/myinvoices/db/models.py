@@ -220,6 +220,19 @@ class BookingRevisionRow(Base):
     fingerprint: Mapped[str] = mapped_column(String(64))
 
 
+class ReferenceFigureRow(Base):
+    """An amount from another system (inFakt) for one obligation, used to calibrate the engine."""
+
+    __tablename__ = "reference_figures"
+    __table_args__ = (UniqueConstraint("year", "month", "kind", name="uq_reference"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[str] = mapped_column(String(32))  # a Decimal as text, never a float
+
+
 class ObligationPaymentRow(Base):
     """The "paid" marker of one obligation of a month."""
 
