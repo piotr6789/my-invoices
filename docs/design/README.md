@@ -11,13 +11,13 @@ a **light pastel blue**. Tokens live in `frontend/static/css/tokens.css` and are
 - Smooth above all: skeleton loaders shaped like the final content, no layout shift, no blocking
   spinners, transitions on state changes. `prefers-reduced-motion` and `?motion=off` disable motion.
 - Numbers are tabular, Polish formatted (`1 234,50 zł`), results always carry a sign, never color alone.
-- Light and dark themes through `light-dark()` tokens; `?theme=light|dark` previews either.
+- Dark is the default theme (saved choice wins; the OS preference is ignored); light is one toggle away. Both come from `light-dark()` tokens; `?theme=light|dark` previews either.
 
 ## Palette (light / dark)
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#F3F8FE` | `#0D1520` | App background |
-| `--surface` | `#FFFFFF` | `#142132` | Cards |
+| `--bg` | `#F3F8FE` | `#172435` | App background |
+| `--surface` | `#FFFFFF` | `#1F3149` | Cards |
 | `--primary` | `#8EC5F7` | `#7DB8F0` | Pastel fills (buttons, active segment) with dark navy text |
 | `--link` | `#2563A8` | `#8EC5F7` | Text-weight blue (links, focus) |
 | `--gain` / `--loss` / `--warn` | green / red / amber | tinted | Results and notices, each with a soft background |

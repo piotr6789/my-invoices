@@ -117,3 +117,9 @@ def test_icon_set_stays_small_and_all_used_icons_exist(client: TestClient) -> No
     used = set(re.findall(r'<use href="#([\w-]+)"', html))
     assert used <= symbols
     assert len(symbols) <= 12  # icon policy: very few icons (docs/design/README.md)
+
+
+def test_dark_is_the_default_theme_regardless_of_the_os_preference(client: TestClient) -> None:
+    html = client.get("/").text
+    assert '<html lang="pl" data-theme="dark">' in html
+    assert "prefers-color-scheme" not in html
