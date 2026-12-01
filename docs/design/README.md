@@ -16,8 +16,8 @@ a **light pastel blue**. Tokens live in `frontend/static/css/tokens.css` and are
 ## Palette (light / dark)
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#F3F8FE` | `#172435` | App background |
-| `--surface` | `#FFFFFF` | `#1F3149` | Cards |
+| `--bg` | `#F3F8FE` | `#1D2C40` | App background |
+| `--surface` | `#FFFFFF` | `#263A54` | Cards |
 | `--primary` | `#8EC5F7` | `#7DB8F0` | Pastel fills (buttons, active segment) with dark navy text |
 | `--link` | `#2563A8` | `#8EC5F7` | Text-weight blue (links, focus) |
 | `--gain` / `--loss` / `--warn` | green / red / amber | tinted | Results and notices, each with a soft background |
