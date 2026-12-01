@@ -80,7 +80,7 @@ KSeF until the final stage (Phase 9).** Everything is built and tested against a
 and recorded, anonymized responses. Live calls to the KSeF TEST environment happen only after the
 owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 
-- [ ] ADR-0003: own thin `httpx` client vs. community SDK (evaluate `ksef2` maturity)
+- [ ] ADR-0004: own thin `httpx` client vs. community SDK (evaluate `ksef2` maturity)
 - [ ] `KsefClient` interface with `FakeKsefClient` as the default; config for FAKE / TEST / DEMO / PROD,
       real environments gated behind explicit opt-in + UI banner
 - [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
