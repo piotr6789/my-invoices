@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from myinvoices.db.base import Base, DecimalText
+from myinvoices.db.base import Base, DecimalText, UtcDateTime
 from myinvoices.db.repositories import (
     ContractorRepository,
     InvoiceFilter,
@@ -301,3 +301,31 @@ def test_vat_method_and_ksef_number_are_persisted(db_session: Session) -> None:
     assert loaded is not None
     assert loaded.invoice.vat_method is VatMethod.PER_RATE_SUM
     assert loaded.invoice.ksef_number == "KSEF-X"
+
+
+def test_timestamps_come_back_utc_aware_after_a_fresh_read(db_session: Session) -> None:
+    contractors, invoices = ContractorRepository(db_session), InvoiceRepository(db_session)
+    record = contractors.add(contractor(), NOW)
+    stored = invoices.add_draft(record.id, draft(), NOW)
+    invoices.mark_issued(stored.id, draft().issue(number()), NOW)
+    db_session.commit()
+    db_session.expire_all()  # force a real read from SQLite instead of the identity map
+    loaded = invoices.get(stored.id)
+    assert loaded is not None
+    assert loaded.created_at == NOW
+    assert loaded.issued_at == NOW
+    assert loaded.issued_at is not None
+    assert loaded.issued_at.tzinfo is not None
+
+
+def test_utc_datetime_normalizes_offsets_and_rejects_naive_values() -> None:
+    column = UtcDateTime()
+    plus_two = datetime(2026, 12, 1, 12, 0, tzinfo=timezone(timedelta(hours=2)))
+    naive_utc = datetime.fromisoformat("2026-12-01T10:00:00")
+    assert column.process_bind_param(plus_two, None) == naive_utc  # type: ignore[arg-type]
+    assert column.process_bind_param(None, None) is None  # type: ignore[arg-type]
+    assert column.process_result_value(None, None) is None  # type: ignore[arg-type]
+    restored = column.process_result_value(naive_utc, None)  # type: ignore[arg-type]
+    assert restored == NOW
+    with pytest.raises(ValueError, match="timezone-aware"):
+        column.process_bind_param(naive_utc, None)  # type: ignore[arg-type]

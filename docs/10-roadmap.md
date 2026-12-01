@@ -71,7 +71,7 @@ Goal: the full monthly invoice flow works locally: draft → issued, PDF generat
 - [x] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →
       live totals (HTMX) → issue (locks the invoice)
 - [x] Issued invoices list with filters (month, contractor, status), detail view
-- [ ] PDF rendering with the same information as inFakt's but a cleaner own design, incl. KSeF QR slot
+- [x] PDF rendering with the same information as inFakt's but a cleaner own design (ADR-0007); the QR is drawn once the KSeF phase supplies the verification payload
 - [ ] Demo seed (`DEMO_MODE`) with fully synthetic data and a visible banner
 
 ## Phase 4 — KSeF integration (against a fake client; nothing is sent)

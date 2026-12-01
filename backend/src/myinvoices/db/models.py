@@ -6,10 +6,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from myinvoices.db.base import Base, DecimalText
+from myinvoices.db.base import Base, DecimalText, UtcDateTime
 
 
 class SellerRow(Base):
@@ -35,7 +35,7 @@ class ContractorRow(Base):
     name: Mapped[str] = mapped_column(String(200))
     nip: Mapped[str] = mapped_column(String(10), unique=True)
     address: Mapped[str] = mapped_column(String(300))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime())
 
 
 class InvoiceRow(Base):
@@ -55,8 +55,8 @@ class InvoiceRow(Base):
     payment_term_days: Mapped[int] = mapped_column(Integer)
     vat_method: Mapped[str] = mapped_column(String(20))
     ksef_number: Mapped[str | None] = mapped_column(String(60), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime())
+    issued_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
     # snapshots, refreshed while the invoice is a draft and frozen at issue time
     buyer_name: Mapped[str] = mapped_column(String(200))
