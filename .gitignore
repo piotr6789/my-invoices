@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local data - NEVER commit real invoices, the database, KSeF tokens or certificates
+data/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Real invoice files (PDF/XML exports from KSeF or inFakt)
+*.pdf
+*.xml
+!backend/tests/fixtures/**/*.xml
+!backend/src/**/schemas/*.xsd
+
+# Local privacy denylist (real names, NIPs, account numbers), never committed
+.privacy-denylist.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

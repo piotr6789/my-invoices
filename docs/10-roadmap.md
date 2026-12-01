@@ -1,0 +1,142 @@
+# 10 — Roadmap
+
+Strategy: **foundation and delivery pipeline first, then design gate, then domain, then KSeF on the
+TEST environment, then taxes, reports, monitoring, polish, and only last the production cutover.**
+Each phase is a set of small PRs. Tick boxes in the PR that completes the item.
+Items marked ❓ depend on an answer in [`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md).
+
+Guiding principles: correctness of money first, smooth UI second, privacy always, every merge
+deploys itself, every feature ships with tests and docs.
+
+---
+
+## Phase 0 — Engineering foundation
+Goal: an empty-but-professional app that builds, is tested, deploys itself and is observable.
+
+- [ ] Private repo `piotr6789/my-invoices`, local git identity (private email), initial scaffolding,
+      `CLAUDE.md`, docs skeleton, ADR-0001 tech stack
+- [ ] Layered backend structure `backend/src/myinvoices/{domain,services,integrations,db,api,web,observability}`
+- [ ] uv, ruff, mypy `--strict`, pytest (+cov gates), hypothesis, pre-commit, `Makefile`
+- [ ] `Money`/`Currency`/`VatRate` value types (Decimal, explicit rounding) with property tests
+- [ ] `/health`, `/ready`, structured JSON logs with request IDs, `/metrics`
+- [ ] Dockerfile (multi-stage, non-root) + `docker-compose.yml` (+ `monitoring` profile placeholder)
+- [ ] Privacy guard: `scripts/privacy_check.py` + local denylist, wired into pre-commit and CI
+      (blocks NIPs, IBANs, tokens, PDFs/XMLs outside fixtures, `Co-Authored-By` trailers)
+- [ ] CI on GitHub-hosted runners: lint, types, tests+coverage, Docker build + smoke test,
+      `pip-audit`, gitleaks; PR template, issue templates, CODEOWNERS, Dependabot
+- [ ] **Continuous deployment (ADR-0002)**: self-hosted runner on the Windows machine; `deploy.yml`
+      on push to `main` only; SHA-tagged image; health-gated swap; old image deleted after success;
+      automatic rollback on failure; pre-deploy backup of `data/`
+- [ ] Tested deploy script (control-flow tests, like in my-portfolio)
+
+## Phase 1 — Design system and clickable prototype (owner gate)
+Goal: agree on the look before building features. Light pastel blue, calm, airy, few icons.
+
+- [ ] Design tokens (light + dark, contrast-tested), self-hosted font, app shell, navigation
+- [ ] Component gallery `/design`: cards, pills (status), segmented control, tables, forms,
+      skeletons, toasts, dialogs, stepper, empty states
+- [ ] Motion system: page transitions, skeleton → content crossfade, button progress states,
+      optimistic UI where safe, `prefers-reduced-motion` respected
+- [ ] SVG charts (bars, area, donut) with animations
+- [ ] Prototype screens on synthetic data: Dashboard, Invoices, Costs, Month, Obligations, Reports
+- [ ] **Gate:** owner approves look and flow before domain work starts
+
+## Phase 2 — Domain model and calculation engine (pure, no I/O)
+Goal: correct invoice and tax math, exhaustively tested, independent of framework and KSeF.
+
+- [ ] Entities: `Contractor`, `Invoice`, `InvoiceLine`, `InvoiceTemplate`, `Period` (month), `CostInvoice`
+- [ ] Invoice math: net/VAT/gross per line and per VAT rate, rounding rules, amount in words (PL)
+- [ ] Numbering: `n/MM/YYYY` sequence per month, gap/duplicate detection ❓ (confirm scheme)
+- [ ] Tax engine behind interfaces: VAT-7 (output − input VAT), lump-sum income tax (rate per
+      activity), ZUS social, health contribution ❓ (rules supplied by owner, sample rates until then)
+- [ ] Obligation model: type, amount, due date, payee account, status (due/paid)
+- [ ] Booking model with **revisions** (a re-booking creates revision N+1 and a diff)
+- [ ] `docs/03-calculations.md` with every rule tagged `verified`/`unverified`
+- [ ] Hypothesis invariants (Σ lines = totals, VAT never negative on sales, re-booking idempotent
+      with unchanged inputs, revision diff = difference of sums)
+
+## Phase 3 — Persistence and invoicing (without KSeF)
+Goal: the full monthly invoice flow works locally: draft → issued, PDF generated.
+
+- [ ] SQLAlchemy models + Alembic migrations (SQLite in `data/`), repository layer
+- [ ] Settings: seller profile (own data, local only), bank accounts, defaults (payment term, VAT)
+- [ ] Contractors CRUD (saved once, reused every month)
+- [ ] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →
+      live totals (HTMX) → issue (locks the invoice)
+- [ ] Issued invoices list with filters (month, contractor, status), detail view
+- [ ] PDF rendering in inFakt-like layout (own template, no inFakt branding) incl. KSeF QR slot ❓
+- [ ] Demo seed (`DEMO_MODE`) with fully synthetic data and a visible banner
+
+## Phase 4 — KSeF integration (TEST environment only)
+Goal: send and receive real e-invoices end to end, safely. Details in `docs/04-ksef.md`.
+
+- [ ] ADR-0003: own thin `httpx` client vs. community SDK (evaluate `ksef2` maturity)
+- [ ] Config for TEST / DEMO / PROD environments; PROD gated behind explicit opt-in + UI banner
+- [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
+- [ ] FA(3) XML builder from the domain invoice + **XSD validation** before sending
+- [ ] Send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
+      KSeF number stored on the invoice; retries and idempotency; clear error mapping to the UI
+- [ ] Invoice states: draft → issued → sending → accepted / rejected (with reason)
+- [ ] Fetch cost invoices: incremental sync (high-water mark), metadata query + XML download,
+      parse FA(3) into `CostInvoice`, deduplicate by KSeF number
+- [ ] **Sync on app start** (background task, non-blocking, visible progress) + manual
+      "Fetch from KSeF" button with loader and result toast ("3 new")
+- [ ] Rate-limit/backoff handling, sync log table, failures never lose data
+- [ ] Contract tests against recorded KSeF responses (respx) + opt-in live tests on TEST env
+- [ ] Costs list: all fetched invoices with "included in booking" marker
+
+## Phase 5 — Month closing, booking and obligations
+Goal: the core monthly ritual from the requirements.
+
+- [ ] Month states: open → complete (owner marks "all invoices issued") → booked (rev N)
+- [ ] "Complete month" unlocks "Book month"; booking computes taxes from issued + cost invoices
+      of the right periods and marks used cost invoices as included (with the revision number)
+- [ ] Late invoice arrives after booking → month shows "needs re-booking" badge → re-book creates
+      revision N+1 and shows what changed (diff of each obligation)
+- [ ] Obligations panel: ZUS, lump-sum tax, VAT-7 — amount, type, due date, payee account with
+      copy buttons, optional "paid" flag; recalculated after every booking
+- [ ] Deadline strip on the dashboard ("VAT-7 due in 6 days")
+- [ ] Audit trail of bookings (who/when/inputs), immutable revisions
+
+## Phase 6 — Reports
+- [ ] Monthly summary: revenue, costs, profit, taxes, contributions, net in hand
+- [ ] Yearly summary: same per month + totals, charts, comparison with previous year
+- [ ] Per-contractor breakdown, hours and effective hourly rate
+- [ ] Lump-sum revenue threshold tracker for contribution brackets ❓
+- [ ] CSV/PDF export of summaries
+
+## Phase 7 — Monitoring
+Free and self-hosted (`docs/11-monitoring.md`): Prometheus + Grafana + Loki/Alloy behind a
+compose profile, mirroring my-portfolio.
+
+- [ ] Provisioned Grafana dashboards: API latency/errors, KSeF sync runs and failures, send
+      success rate, booking runs, container resources, web vitals
+- [ ] Domain metrics (invoices sent, sync duration, last successful sync age) + alert rules
+- [ ] Browser Web Vitals beacon; Lighthouse CI with performance budgets in the pipeline
+- [ ] Uptime check + notification if KSeF sync has been failing for days
+
+## Phase 8 — UX polish and hardening
+- [ ] Loader/transition pass on every screen (no layout shift, no blocking spinners)
+- [ ] Accessibility pass (contrast, keyboard, focus, reduced motion), responsive layouts
+- [ ] End-to-end browser tests (Playwright) for the monthly ritual, visual regression snapshots
+- [ ] Performance audit against budgets (LCP/INP/CLS)
+- [ ] Backup & restore of `data/` (scheduled, tested), data export
+- [ ] Security review (local-only bind, headers, secrets handling, dependency audit)
+
+## Phase 9 — Production cutover and publication
+- [ ] Parallel run: one or two months issuing on TEST/DEMO and comparing every number with inFakt
+- [ ] Owner reviews tax logic with an accountant (or against inFakt) → rules marked `verified`
+- [ ] Switch `KSEF_ENV=prod`, issue first real invoice with the owner watching
+- [ ] Retire inFakt usage for invoicing ❓
+- [ ] Public-readiness: README showpiece (architecture diagram, screenshots on demo data, badges),
+      LICENSE, SECURITY.md, history audit; publish from a **fresh repo with squashed history** if
+      anything sensitive ever touched history (see PROGRESS "before going public")
+- [ ] Make repo public, enable branch protection and runner approval rules
+
+---
+
+## Cross-cutting (every phase)
+- **Testing layers**: unit → property → integration → contract (recorded KSeF) → golden (invoice XML/PDF)
+  → E2E browser → performance/visual → opt-in live KSeF test env. See `docs/08-testing-strategy.md`.
+- **Docs**: ADR per decision, `PROGRESS.md` and this roadmap updated in each PR.
+- **Git**: one branch/PR per topic, descriptive English commits, no attribution trailers.
