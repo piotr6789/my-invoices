@@ -9,7 +9,7 @@
 - **Phase 0 done (2026-12-01)**: backend skeleton, privacy guard, Docker, CI/security workflows and the auto-deploy pipeline (PRs #2, #3, #6). First live deploy verified: production container healthy at http://localhost:8000, old images removed, runner `invoices-pc` online.
 - **Phase 1 done, gate passed (2026-12-01)**: pastel-blue design system and clickable prototype approved. Dark is the default theme (lightened twice on feedback), own invoice brand icon. See `docs/design/README.md`.
 - **Next: Phase 2** (pure domain: invoices, VAT, numbering, tax engine with sample rates, booking revisions).
-- Open Dependabot PRs #4 (Grafana 11→13) and #5 (Python 3.13→3.15 base image) are major bumps to evaluate deliberately, not auto-merge.
+- Python base image moved to 3.15 (final 3.15.2 in Docker; local uv currently provides 3.15.0b4). Declared minimum stays `>=3.12`. Grafana bump deferred to Phase 7 (PR closed).
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
 ## Owner decisions so far

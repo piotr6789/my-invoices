@@ -8,7 +8,7 @@ Windows machine and double as a portfolio piece. The owner knows .NET/Angular an
 An earlier project (`my-portfolio`) already validated a stack and workflow.
 
 ## Decision
-Python 3.13 managed with uv; FastAPI; server-rendered Jinja2 + HTMX; plain-CSS design tokens and
+Python 3.15 managed with uv; FastAPI; server-rendered Jinja2 + HTMX; plain-CSS design tokens and
 server-rendered SVG charts (no Node toolchain); SQLAlchemy 2 + Alembic + SQLite; Pydantic v2;
 httpx; structlog; Prometheus metrics; pytest, hypothesis, respx; ruff and mypy `--strict`.
 
