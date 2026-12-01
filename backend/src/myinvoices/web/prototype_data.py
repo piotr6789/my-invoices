@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from myinvoices.domain.invoice import InvoiceLine, compute_totals
 from myinvoices.domain.money import Currency, Money
-from myinvoices.domain.vat import VAT_0, VAT_5, VAT_8, VAT_23, VatRate
+from myinvoices.domain.vat import VAT_23, VAT_RATES, VatRate
 
 TODAY = date(2026, 12, 1)  # the prototype's "now": November 2026 is the month being closed
 YEAR = 2026
@@ -60,13 +60,7 @@ REPORT_VIEWS = (("year", "Rok"), ("month", "Miesiąc"))
 MONTH_STATES = ("open", "complete", "booked", "stale")
 DEFAULT_MONTH_STATE = "complete"
 
-VAT_OPTIONS: dict[str, VatRate] = {
-    "23%": VAT_23,
-    "8%": VAT_8,
-    "5%": VAT_5,
-    "0%": VAT_0,
-    "zw": VatRate("zw", Decimal(0)),
-}
+VAT_OPTIONS = VAT_RATES
 
 
 def pln(value: Decimal | int | str) -> Money:

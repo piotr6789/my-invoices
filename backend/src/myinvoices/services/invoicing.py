@@ -1,0 +1,201 @@
+"""Invoicing use cases: start a draft from last month, save it, issue it, list invoices."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from myinvoices.db.repositories import (
+    ContractorRepository,
+    InvoiceFilter,
+    InvoiceRecord,
+    InvoiceRepository,
+    RepositoryError,
+    SellerRepository,
+)
+from myinvoices.domain.invoice import (
+    DEFAULT_VAT_METHOD,
+    Invoice,
+    InvoiceError,
+    InvoiceLine,
+    InvoiceStatus,
+)
+from myinvoices.domain.money import Currency, Money
+from myinvoices.domain.numbering import next_number
+from myinvoices.domain.period import Period
+from myinvoices.domain.vat import VAT_23, VAT_RATES
+from myinvoices.services.errors import ServiceError
+
+DEFAULT_TERM_DAYS = 14
+
+
+@dataclass(frozen=True, slots=True)
+class LineInput:
+    name: str
+    quantity: Decimal
+    unit: str
+    unit_net: Decimal
+    vat_label: str
+
+
+@dataclass(frozen=True, slots=True)
+class InvoiceInput:
+    contractor_id: int
+    issue_date: date
+    sale_date: date
+    payment_term_days: int
+    lines: tuple[LineInput, ...]
+
+
+class InvoicingService:
+    def __init__(self, session: Session, clock: Callable[[], datetime]) -> None:
+        self.contractors = ContractorRepository(session)
+        self.invoices = InvoiceRepository(session)
+        self.sellers = SellerRepository(session)
+        self.clock = clock
+
+    # -- starting a draft ----------------------------------------------------------------------
+    def starting_point(self, contractor_id: int, today: date) -> InvoiceInput:
+        """Prefill a new invoice: "copy last month" for the contractor, or a blank first line."""
+        if self.contractors.get(contractor_id) is None:
+            raise ServiceError("Nie znaleziono kontrahenta")
+        seller = self.sellers.get()
+        latest = self.invoices.latest_for_contractor(contractor_id)
+        if latest is not None:
+            source = latest.invoice
+            lines = tuple(
+                LineInput(ln.name, ln.quantity, ln.unit, ln.unit_net.amount, ln.vat_rate.label)
+                for ln in source.lines
+            )
+            term = source.payment_term_days
+        else:
+            lines = (LineInput("Rozwój oprogramowania", Decimal(1), "godz.", Decimal(0), "23%"),)
+            term = seller.payment_term_days if seller else DEFAULT_TERM_DAYS
+        return InvoiceInput(contractor_id, today, today, term, lines)
+
+    # -- building and saving -------------------------------------------------------------------
+    def _build(self, data: InvoiceInput) -> Invoice:
+        problems: list[str] = []
+        contractor = self.contractors.get(data.contractor_id)
+        if contractor is None:
+            raise ServiceError("Wybierz kontrahenta")
+        if not data.lines:
+            problems.append("Dodaj co najmniej jedną pozycję")
+        lines: list[InvoiceLine] = []
+        for index, line in enumerate(data.lines, start=1):
+            try:
+                lines.append(
+                    InvoiceLine(
+                        line.name,
+                        line.quantity,
+                        line.unit,
+                        Money(line.unit_net, Currency.PLN),
+                        VAT_RATES.get(line.vat_label, VAT_23),
+                    )
+                )
+            except ValueError as error:
+                problems.append(f"Pozycja {index}: {_translate(str(error))}")
+        if data.payment_term_days < 0:
+            problems.append("Termin płatności nie może być ujemny")
+        if problems:
+            raise ServiceError(*problems)
+        return Invoice(
+            contractor.contractor,
+            data.issue_date,
+            data.sale_date,
+            data.payment_term_days,
+            tuple(lines),
+            vat_method=DEFAULT_VAT_METHOD,
+            seller=self.sellers.get(),
+        )
+
+    def create_draft(self, data: InvoiceInput) -> InvoiceRecord:
+        invoice = self._build(data)
+        return self.invoices.add_draft(data.contractor_id, invoice, self.clock())
+
+    def update_draft(self, invoice_id: int, data: InvoiceInput) -> InvoiceRecord:
+        invoice = self._build(data)
+        try:
+            return self.invoices.update_draft(invoice_id, invoice)
+        except RepositoryError as error:
+            raise ServiceError(_repository_message(error)) from error
+
+    def delete_draft(self, invoice_id: int) -> None:
+        try:
+            self.invoices.delete_draft(invoice_id)
+        except RepositoryError as error:
+            raise ServiceError(_repository_message(error)) from error
+
+    # -- issuing -------------------------------------------------------------------------------
+    def issue(self, invoice_id: int) -> InvoiceRecord:
+        """Number the draft, freeze fresh seller and buyer snapshots and lock it."""
+        record = self.invoices.get(invoice_id)
+        if record is None:
+            raise ServiceError("Nie znaleziono faktury")
+        if record.invoice.is_issued:
+            raise ServiceError("Ta faktura jest już wystawiona")
+        seller = self.sellers.get()
+        if seller is None:
+            raise ServiceError("Uzupełnij dane sprzedawcy w ustawieniach, zanim wystawisz fakturę")
+        contractor = self.contractors.get(record.contractor_id)
+        if contractor is None:
+            raise ServiceError("Nie znaleziono kontrahenta")
+        fresh = Invoice(
+            contractor.contractor,
+            record.invoice.issue_date,
+            record.invoice.sale_date,
+            record.invoice.payment_term_days,
+            record.invoice.lines,
+            vat_method=record.invoice.vat_method,
+            seller=seller,
+        )
+        number = next_number(self.invoices.issued_numbers(), fresh.period)
+        try:
+            issued = fresh.issue(number)
+        except InvoiceError as error:
+            raise ServiceError(_translate(str(error))) from error
+        return self.invoices.mark_issued(invoice_id, issued, self.clock())
+
+    # -- reading -------------------------------------------------------------------------------
+    def get(self, invoice_id: int) -> InvoiceRecord | None:
+        return self.invoices.get(invoice_id)
+
+    def search(
+        self,
+        period: Period | None = None,
+        contractor_id: int | None = None,
+        status: str | None = None,
+    ) -> list[InvoiceRecord]:
+        return self.invoices.search(
+            InvoiceFilter(period, contractor_id, InvoiceStatus(status) if status else None)
+        )
+
+    def months_with_invoices(self) -> Sequence[Period]:
+        return sorted({r.invoice.period for r in self.invoices.search()}, reverse=True)
+
+
+_TRANSLATIONS = {
+    "line name is required": "podaj nazwę",
+    "quantity must be positive": "ilość musi być większa od zera",
+    "unit net price must not be negative": "cena nie może być ujemna",
+    "cannot issue an invoice without lines": "faktura nie ma pozycji",
+}
+
+
+def _translate(message: str) -> str:
+    if message in _TRANSLATIONS:
+        return _TRANSLATIONS[message]
+    if message.startswith("number ") and "does not match" in message:
+        return "numer nie pasuje do miesiąca wystawienia"
+    return message
+
+
+def _repository_message(error: RepositoryError) -> str:
+    text = str(error)
+    if "immutable" in text or "only drafts" in text:
+        return "Wystawionej faktury nie można zmieniać ani usuwać"
+    return "Nie znaleziono faktury"

@@ -34,3 +34,7 @@ VAT_23 = VatRate.standard(23)
 VAT_8 = VatRate.standard(8)
 VAT_5 = VatRate.standard(5)
 VAT_0 = VatRate.standard(0)
+VAT_EXEMPT = VatRate("zw", Decimal(0))  # exempt; shown as "zw" on the invoice
+
+# The rates offered in the invoice editor, keyed by their label.
+VAT_RATES: dict[str, VatRate] = {r.label: r for r in (VAT_23, VAT_8, VAT_5, VAT_0, VAT_EXEMPT)}
