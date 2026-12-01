@@ -7,7 +7,9 @@
 - Repo scaffolding and documentation created: `CLAUDE.md`, `docs/` (vision, architecture proposal,
   KSeF notes, testing, git workflow, monitoring proposal, roadmap, open questions).
 - **Phase 0 done (2026-12-01)**: backend skeleton, privacy guard, Docker, CI/security workflows and the auto-deploy pipeline (PRs #2, #3, #6). First live deploy verified: production container healthy at http://localhost:8000, old images removed, runner `invoices-pc` online.
-- **Phase 1 built, awaiting the owner's gate**: pastel-blue design system (tokens, 9 icons, component gallery `/design`, SVG charts, motion) and a clickable prototype on synthetic data (Pulpit, Faktury + editor with live totals, Koszty with KSeF-fetch demo, Miesiąc with open/complete/booked/needs-re-booking states and obligations, Raporty, Ustawienia). The owner reviews the look; adjustments follow before Phase 2. See `docs/design/README.md`.
+- **Phase 1 done, gate passed (2026-12-01)**: pastel-blue design system and clickable prototype approved. Dark is the default theme (lightened twice on feedback), own invoice brand icon. See `docs/design/README.md`.
+- **Next: Phase 2** (pure domain: invoices, VAT, numbering, tax engine with sample rates, booking revisions).
+- Open Dependabot PRs #4 (Grafana 11→13) and #5 (Python 3.13→3.15 base image) are major bumps to evaluate deliberately, not auto-merge.
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
 ## Owner decisions so far

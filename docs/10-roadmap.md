@@ -46,7 +46,7 @@ Goal: agree on the look before building features. Light pastel blue, calm, airy,
       optimistic UI where safe, `prefers-reduced-motion` respected
 - [x] SVG charts (bars, area, donut) with animations
 - [x] Prototype screens on synthetic data: Dashboard, Invoices, Costs, Month, Obligations, Reports
-- [ ] **Gate:** owner approves look and flow before domain work starts
+- [x] **Gate passed (2026-12-01):** owner approved the look (light good; dark is default and was lightened twice)
 
 ## Phase 2 — Domain model and calculation engine (pure, no I/O)
 Goal: correct invoice and tax math, exhaustively tested, independent of framework and KSeF.
