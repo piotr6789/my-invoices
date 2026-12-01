@@ -1,10 +1,167 @@
 # MyInvoices
 
-**A private, local-first invoicing and tax-overview app for a Polish B2B contractor, with KSeF integration.**
+**A private, local-first invoicing and tax-overview app for a Polish B2B contractor, built around KSeF, the National e-Invoice System, with production-grade engineering practices.**
 
 Issue invoices to saved contractors, send them to KSeF, pull cost invoices back, close the month and
-see exactly what to pay (VAT-7, ZUS, lump-sum income tax), with monthly and yearly summaries.
-Runs in Docker on your own machine; your financial data never leaves it.
+see exactly what to pay (VAT-7, ZUS, lump-sum income tax) with monthly and yearly summaries.
+Think of a self-hosted, single-purpose alternative to the parts of inFakt a freelancer actually uses:
+your financial data never leaves your machine.
 
-> **Status:** planning. See the [roadmap](docs/10-roadmap.md). A full README with architecture,
-> screenshots and engineering practices will land as the project matures.
+[![CI](https://github.com/piotr6789/my-invoices/actions/workflows/ci.yml/badge.svg)](https://github.com/piotr6789/my-invoices/actions/workflows/ci.yml)
+[![Security](https://github.com/piotr6789/my-invoices/actions/workflows/security.yml/badge.svg)](https://github.com/piotr6789/my-invoices/actions/workflows/security.yml)
+![Python](https://img.shields.io/badge/python-3.15-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688)
+![Docker](https://img.shields.io/badge/docker-ready-2496ED)
+![Types](https://img.shields.io/badge/mypy-strict-success)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
+
+---
+
+## Why this project exists
+
+A freelancer invoicing one or two companies a month repeats the same ritual: same contractors, only
+hours and rates change, invoices go to KSeF, cost invoices come back from KSeF, and VAT, income tax
+and ZUS must be known and paid on time. Hosted accounting tools do far more than that, send your data
+to a third party and are not pleasant to use. This project is built around three ideas:
+
+1. **Correct money math.** Exact `Decimal` arithmetic, an explicit currency on every amount,
+   explicit rounding rules, and tax logic that is pure, property-tested and versioned through
+   booking revisions, so a late invoice corrects the result instead of silently changing history.
+2. **Private and safe by design.** Runs in Docker on your own computer. Secrets and real invoices
+   live outside the repository, a privacy guard blocks NIPs, bank accounts and tokens from ever being
+   committed, and **nothing is sent to KSeF unless explicitly enabled** (a fake client is the default).
+3. **Smooth and beautiful.** A calm light and dark interface with skeleton loaders, transitions and
+   performance budgets, so "feels fast" is measured rather than hoped for.
+
+## Status
+
+The project is developed **UI-first on synthetic data**, then the real domain, persistence and KSeF
+integration replace the prototype step by step.
+
+| Phase | Scope | State |
+|---|---|---|
+| 0. Engineering foundation | Structure, tooling, Docker, CI/CD with auto-deploy, health, logs, metrics, `Money` | Done |
+| 1. Design system and prototype | Pastel-blue tokens, component gallery, charts, clickable screens | Done |
+| 2. Domain and calculation engine | Invoices, VAT, numbering, tax engine, booking revisions | Next |
+| 3. Persistence and invoicing | SQLite, contractors, invoice editor, PDF | Planned |
+| 4. KSeF integration | FA(3) XML, send, fetch cost invoices (against a fake client first) | Planned |
+| 5. Month closing and booking | Close, book, re-book with diff, obligations | Planned |
+| 6. Reports | Monthly and yearly summaries | Planned |
+| 7. Monitoring | Prometheus, Grafana, Loki, web vitals | Planned |
+| 8. Polish and hardening | Accessibility, E2E tests, backups | Planned |
+| 9. Cutover and publication | Parallel run, production KSeF, going public | Planned |
+
+Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). The screens you see today
+run on clearly labelled sample data and sample tax rates.
+
+## The monthly ritual
+
+```mermaid
+flowchart LR
+    A[Issue invoices<br/>from saved contractors] --> B[Send to KSeF]
+    K[(KSeF)] --> C[Fetch cost invoices<br/>on start + on demand]
+    B --> D[Mark month complete]
+    C --> D
+    D --> E[Book month]
+    E --> F[ZUS - income tax - VAT-7<br/>amount, due date, account]
+    C -. late invoice .-> G[Re-book: revision N+1<br/>with a diff]
+    G --> F
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    K[KSeF API<br/>fake / test / prod] <--> I[integrations/ksef<br/>client, FA3 builder, parser]
+    I <--> S[services<br/>invoicing, sync, booking]
+    S --> D[domain<br/>pure money + tax logic]
+    S <--> DB[(SQLite)]
+    S --> A[FastAPI<br/>HTML + JSON]
+    A --> UI[Web UI<br/>Jinja2 + HTMX]
+    A -. /metrics .-> M[Prometheus / Grafana / Loki]
+```
+
+- **Pure domain layer**: all money and tax logic lives in `domain/`, free of I/O and frameworks,
+  which makes it exhaustively testable.
+- **Immutable history**: issued invoices and booking revisions are never edited; corrections create
+  new records.
+- **Swappable KSeF adapter**: the integration sits behind an interface; development and tests run
+  against a fake, real environments are an explicit opt-in.
+- **Server-rendered UI**: Jinja2 + HTMX with a plain-CSS design system, so pages paint instantly and
+  update smoothly without a JavaScript build chain.
+
+More detail: [`docs/01-architecture.md`](docs/01-architecture.md), [`docs/00-vision-and-requirements.md`](docs/00-vision-and-requirements.md).
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| Language / runtime | Python 3.15, managed with [uv](https://docs.astral.sh/uv/) |
+| Web | FastAPI, Jinja2 + HTMX, plain-CSS design tokens (light and dark), server-rendered SVG charts |
+| Data | SQLAlchemy 2, Alembic, SQLite (from Phase 3) |
+| Quality | pytest, Hypothesis (property tests), pytest-cov, ruff, mypy `--strict`, pre-commit |
+| Observability | structlog (JSON logs), Prometheus metrics, Grafana (opt-in profile, Phase 7) |
+| Delivery | Docker (multi-stage, non-root), GitHub Actions CI, health-gated auto-deploy |
+
+Decisions and their trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr/).
+
+## Engineering practices
+
+- **Test-first money math.** Example-based tests with hand-computed values plus Hypothesis property
+  tests for invariants. Coverage gates: 85% overall, 95% for `domain/` and the KSeF adapter. The
+  planned pyramid goes beyond unit tests: contract tests on recorded KSeF responses, golden XML/PDF
+  tests, browser end-to-end tests and performance budgets
+  ([`docs/08-testing-strategy.md`](docs/08-testing-strategy.md)).
+- **Strict static analysis.** `ruff` with a broad rule set and `mypy --strict` on all source.
+- **CI on every pull request.** Lint, types, tests with coverage, Docker build with a smoke test,
+  dependency audit (`pip-audit`), secret scan (gitleaks) and a commit-hygiene check.
+- **Continuous deployment to a local machine.** Merging to `main` triggers a self-hosted runner that
+  runs the tests, builds a SHA-tagged image, backs up the data, replaces the container, waits for its
+  healthcheck and then deletes the old image. An unhealthy release **rolls back automatically**; the
+  control flow is covered by tests ([ADR-0002](docs/adr/0002-automatic-deployment.md)).
+- **Privacy by construction.** A guard in pre-commit and CI blocks Polish tax IDs, bank accounts, KSeF
+  tokens and numbers, e-mail addresses and real invoice files; secrets and data stay in a separate
+  production folder outside the repository.
+- **Observability from day one.** Structured JSON logs with request IDs, Prometheus metrics labelled
+  by route template (low cardinality), `/health` and `/ready` probes.
+- **Disciplined git history.** Short-lived topic branches, small logically separate commits with
+  descriptive English messages, pull requests with a template, Dependabot for dependencies.
+- **Documentation as a first-class deliverable.** A knowledge base in [`docs/`](docs/README.md)
+  (requirements, architecture, KSeF notes, testing strategy, setup, ADRs, progress log) kept in sync
+  with the code.
+
+## Getting started
+
+Prerequisites: Docker, and [uv](https://docs.astral.sh/uv/) for development.
+
+```bash
+# Development
+cd backend
+uv sync
+uv run uvicorn --factory myinvoices.main:create_app --reload   # http://localhost:8000
+
+# Quality gates (what CI runs): privacy check, ruff, mypy strict, tests + coverage
+powershell -File scripts/check.ps1        # Windows
+make check                                # Linux / macOS
+
+# Run in Docker (dev project, http://localhost:8001)
+make docker-up
+```
+
+Production runs from a separate folder (`.env`, `data/`, `backups/`) selected by `INVOICES_HOME`,
+deployed by the self-hosted runner on every merge to `main`; see [`docs/SETUP.md`](docs/SETUP.md).
+
+Operational endpoints: `GET /health` (liveness), `GET /ready` (readiness), `GET /metrics` (Prometheus).
+Configuration is via environment variables (see [`.env.example`](.env.example)). Real data, tokens and
+backups live outside git and are ignored.
+
+## Safety notes
+
+- Tax figures are **estimates for your own control**, not tax advice. All rules and rates are
+  configuration tagged `verified` or `unverified` in `docs/03-calculations.md` (created in Phase 2).
+- Sending to the production KSeF is legally binding and irreversible, so it is the last step of the
+  roadmap and always needs an explicit opt-in.
+
+## License
+
+All rights reserved for now; the repository is private and will be reviewed before publication.

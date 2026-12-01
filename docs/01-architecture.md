@@ -44,5 +44,5 @@ data/              (git-ignored) database, tokens, real exports, backups
 - **PDF**: WeasyPrint (HTML/CSS → PDF; needs system libs in the image) vs. ReportLab (pure Python,
   more code). Decision in Phase 3 (ADR).
 - **KSeF client**: own thin `httpx` client over the official spec vs. SDK (ADR-0004, Phase 4).
-- **Windows host**: the deploy script must run under the runner on Windows (Git Bash or PowerShell
-  variant); tested for control flow (ADR-0002).
+- **Windows host**: the deploy logic is a stdlib Python script (`scripts/deploy.py`) run by the
+  Windows runner and tested for control flow with a fake Docker (ADR-0002).
