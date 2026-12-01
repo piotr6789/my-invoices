@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from myinvoices.domain.money import Money
 from myinvoices.domain.period import Period
@@ -37,16 +38,24 @@ class CostInvoice:
     seller_nip: str = ""
     invoice_type: str = "VAT"
     groups: tuple[VatGroup, ...] = ()
+    deduction_percent: Decimal = Decimal(100)
 
     def __post_init__(self) -> None:
         if not self.ksef_number.strip():
             raise ValueError("a cost invoice needs a KSeF number")
         if self.net.currency != self.vat.currency:
             raise ValueError("net and VAT must share a currency")
+        if not Decimal(0) <= self.deduction_percent <= Decimal(100):
+            raise ValueError("deduction percent must be between 0 and 100")
 
     @property
     def gross(self) -> Money:
         return self.net + self.vat
+
+    @property
+    def deductible_vat(self) -> Money:
+        """Input VAT that may be deducted: the VAT times the deduction percentage, to the grosz."""
+        return (self.vat * self.deduction_percent / Decimal(100)).rounded(2)
 
     @property
     def period(self) -> Period:
