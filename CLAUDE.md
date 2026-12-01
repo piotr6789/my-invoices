@@ -68,7 +68,7 @@ If a decision changes, add a new ADR in `docs/adr/` instead of silently divergin
 
 - **Never put real names, NIP, addresses, phone numbers, bank accounts, KSeF tokens, invoice
   amounts or contractor identities into any tracked file, commit message, PR or issue.** Use
-  generic examples ("Acme Sp. z o.o.", NIP `0000000000`, fake IBAN). Real data lives in `data/`,
+  generic examples ("Acme Sp. z o.o.", NIP `0000000000`, fake IBAN). Real data lives in `data/`, <!-- privacy-ignore -->
   `.env` and `.privacy-denylist.local` only (all git-ignored).
 - KSeF tokens/certificates: only in the local `.env` / `data/`, never in GitHub secrets (the
   runner is on the owner's machine and reads the local env).
@@ -93,7 +93,10 @@ Remote: private repo `piotr6789/my-invoices`. Details: `docs/09-git-workflow.md`
 - One PR per branch via `gh pr create` (Summary / Changes / Testing / Notes). Run `make check` first.
 - Merging to `main` auto-deploys to the owner's Docker (dedicated Windows runner, separate prod
   folder, see roadmap Phase 0): never break `main`.
-  (Merge authorization: ask the owner once the pipeline exists; see `docs/PROGRESS.md`.)
+- **Standing authorization (owner, 2026-12-01):** Claude commits, pushes, opens PRs and merges them
+  itself (merge commits, once CI is green; no CI yet = merge after `scripts/check.ps1` passes), and
+  manages the self-hosted runner and repo settings, without asking each time. Claude decides the
+  git structure (branches, commit granularity, PR scope).
 - Never force-push or rewrite pushed history without explicit approval.
 
 ## 7. Documentation protocol
@@ -108,4 +111,14 @@ Remote: private repo `piotr6789/my-invoices`. Details: `docs/09-git-workflow.md`
 
 ## 8. Commands
 
-Defined in the `Makefile` once Phase 0 lands (`make help`). Keep this section accurate.
+Run from the repo root. Linux/CI/macOS: `make help` (Makefile). On this Windows machine `make` is not
+installed, so use the PowerShell equivalents:
+
+```
+powershell -File scripts/check.ps1     # = make check: privacy, ruff, mypy --strict, pytest + coverage gates
+cd backend; uv sync                    # install dependencies
+cd backend; uv run uvicorn --factory myinvoices.main:create_app --reload   # run locally
+cd backend; uv run pytest tests/unit/test_money.py --no-cov                # single test file
+```
+
+Run `scripts/check.ps1` before every commit. Keep this section accurate.
