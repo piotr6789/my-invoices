@@ -81,7 +81,7 @@ and recorded, anonymized responses. Live calls to the KSeF TEST environment happ
 owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 
 - [x] ADR-0004: own thin `httpx` client behind an interface vs. community SDK; official docs, OpenAPI and FA(3) XSD analysed (`docs/04-ksef.md`)
-- [ ] `KsefClient` interface with `FakeKsefClient` as the default; config for FAKE / TEST / DEMO / PROD,
+- [x] `KsefClient` interface with `FakeKsefClient` as the default (validates like KSeF, rejects duplicates, issues checksummed numbers); config for FAKE / TEST / DEMO / PROD,
       real environments gated behind explicit opt-in + UI banner
 - [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
 - [x] FA(3) XML builder from the domain invoice + **XSD validation** before sending (XSD vendored, offline validator, KSeF technical rules, KSeF number check; builder matches the inFakt structure; exempt rate refused explicitly)
