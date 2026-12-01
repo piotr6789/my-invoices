@@ -1,0 +1,39 @@
+name: Lighthouse
+
+# Performance budgets (docs/11-monitoring.md). Budgets warn first; they become errors once the
+# baseline is stable. Runs against the demo data, never against real invoices.
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "backend/src/**/templates/**"
+      - "lighthouserc.json"
+      - ".github/workflows/lighthouse.yml"
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Performance budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install backend dependencies
+        run: cd backend && uv sync --frozen
+      - name: Lighthouse CI
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.json # privacy-ignore (package@version, not an e-mail)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: lighthouse-report
+          if-no-files-found: ignore

@@ -1,0 +1,68 @@
+# Alert rules as code. They show up in Prometheus (http://localhost:9090/alerts) and in the Grafana
+# dashboard panel "Firing alerts". No notification channel is configured: the app is local-first and
+# the owner decides where alerts should go (see docs/11-monitoring.md).
+groups:
+  - name: myinvoices
+    rules:
+      - alert: AppDown
+        expr: up{job="myinvoices"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: MyInvoices is not answering scrapes
+
+      - alert: DomainMetricsUnavailable
+        expr: myinvoices_domain_metrics_up == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: The app cannot read its database for business metrics
+
+      - alert: KsefSyncStale
+        expr: time() - myinvoices_ksef_last_success_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: No successful KSeF synchronization for more than 3 days
+
+      - alert: KsefSyncNeverSucceeded
+        expr: absent(myinvoices_ksef_last_success_timestamp_seconds) and on() myinvoices_ksef_sync_runs_total > 0
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: KSeF synchronization ran but never succeeded
+
+      - alert: KsefLastSyncFailed
+        expr: myinvoices_ksef_last_sync_failed == 1
+        for: 6h
+        labels: {severity: warning}
+        annotations:
+          summary: The latest KSeF synchronization ended in an error for 6 hours
+
+      - alert: KsefInvoiceRejected
+        expr: myinvoices_invoices_by_ksef_state{state="rejected"} > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: At least one issued invoice was rejected by KSeF
+
+      - alert: HighServerErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) > 0.02
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: The app answers with server errors
+
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[10m]))) > 1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: p95 request latency is above one second
+
+      - alert: PoorLargestContentfulPaint
+        expr: histogram_quantile(0.75, sum by (le) (rate(web_vitals_lcp_bucket[1h]))) > 2.5
+        for: 1h
+        labels: {severity: info}
+        annotations:
+          summary: Browser LCP p75 is above 2.5 s

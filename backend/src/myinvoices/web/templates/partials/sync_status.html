@@ -4,6 +4,8 @@
   <span class="pill pill--flat">KSeF wyłączony</span>
 {% elif sync_running %}
   <span class="pill pill--primary pill--dot pill--pulse">Synchronizacja z KSeF…</span>
+{% elif sync_stale_days is not none %}
+  <span class="pill pill--warn pill--dot" title="Ostatnia udana synchronizacja z KSeF była {{ sync_stale_days }} dni temu">Brak udanej synchronizacji od {{ sync_stale_days }} dni</span>
 {% elif last_run is none %}
   <span class="pill pill--flat">Jeszcze nie synchronizowano</span>
 {% elif last_run.status == "error" %}

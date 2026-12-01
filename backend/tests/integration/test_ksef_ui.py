@@ -265,3 +265,14 @@ def test_demo_mode_fills_the_costs_from_the_fake_ksef_and_a_late_invoice_arrives
         second = demo.post("/partials/costs/fetch")  # the late invoice arrives on the second fetch
         assert "Szkolenia Demo Sp. z o.o." in second.text
         assert "1 nową fakturę" in toast(second)
+
+
+def test_a_stale_successful_sync_shows_a_warning_chip(client: TestClient) -> None:
+    from myinvoices.db.models import SyncStateRow
+
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        session.add(
+            SyncStateRow(id=1, last_success_at=NOW - timedelta(days=4), high_water_mark=None)
+        )
+        session.commit()
+    assert "Brak udanej synchronizacji od 4 dni" in client.get("/partials/sync-status").text

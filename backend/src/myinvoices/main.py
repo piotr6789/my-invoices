@@ -83,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="MyInvoices", version=settings.version, lifespan=lifespan)
     app.state.settings = settings
     app.state.metrics = metrics
+    metrics.bind_domain(lambda: getattr(app.state, "session_factory", None))
     app.state.templates = build_templates(
         settings.version, settings.ksef_env, demo_mode=settings.demo_active
     )

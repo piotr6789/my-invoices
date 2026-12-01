@@ -15,14 +15,22 @@ from myinvoices.web.render import render
 
 router = APIRouter(include_in_schema=False)
 
+STALE_AFTER_DAYS = 3  # the same limit as the Grafana alert on the last successful sync
 COST_FILTERS = (("all", "Wszystkie"), ("open", "Nieuwzględnione"))
 FilterParam = Annotated[str, Query(alias="filter", pattern="^(all|open)$")]
 
 
 def _sync_context(request: Request, session: DbSession) -> dict[str, Any]:
     coordinator: SyncCoordinator | None = request.app.state.sync
-    last = SyncRepository(session).last_run()
+    repository = SyncRepository(session)
+    last = repository.last_run()
+    success = repository.state().last_success_at
+    now = request.app.state.clock()
+    stale_days = (now - success).days if success is not None else None
     return {
+        "sync_stale_days": stale_days
+        if stale_days is not None and stale_days >= STALE_AFTER_DAYS
+        else None,
         "sync_available": coordinator is not None,
         "sync_running": bool(coordinator and coordinator.running),
         "last_run": last,

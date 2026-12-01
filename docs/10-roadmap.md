@@ -122,11 +122,11 @@ Goal: the core monthly ritual from the requirements.
 Free and self-hosted (`docs/11-monitoring.md`): Prometheus + Grafana + Loki/Alloy behind a
 compose profile, mirroring my-portfolio.
 
-- [ ] Provisioned Grafana dashboards: API latency/errors, KSeF sync runs and failures, send
+- [x] Provisioned Grafana dashboards: API latency/errors, KSeF sync runs and failures, send
       success rate, booking runs, container resources, web vitals
-- [ ] Domain metrics (invoices sent, sync duration, last successful sync age) + alert rules
-- [ ] Browser Web Vitals beacon; Lighthouse CI with performance budgets in the pipeline
-- [ ] Uptime check + notification if KSeF sync has been failing for days
+- [x] Domain metrics (invoices sent, sync duration, last successful sync age) + alert rules
+- [x] Browser Web Vitals beacon; Lighthouse CI with performance budgets in the pipeline
+- [x] Uptime check + notification if KSeF sync has been failing for days
 
 ## Phase 8 — UX polish and hardening
 - [ ] Loader/transition pass on every screen (no layout shift, no blocking spinners)
