@@ -1,0 +1,62 @@
+name: ${COMPOSE_PROJECT_NAME:-myinvoices}
+
+# Production (name "myinvoices", port 8000) is started only by the deploy workflow/script, which sets
+# INVOICES_HOME to the separate production folder holding .env and data/. A development checkout
+# (make docker-up / scripts) uses the project "myinvoices-dev" on port 8001 and ./data, so it can never
+# replace the running production container.
+services:
+  app:
+    image: ${APP_IMAGE:-myinvoices:dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    # Run as the host user so the bind-mounted data dir is writable on Linux hosts and CI too.
+    user: "${MYINVOICES_UID:-10001}:${MYINVOICES_GID:-10001}"
+    ports:
+      - "${MYINVOICES_BIND:-127.0.0.1}:${MYINVOICES_PORT:-8000}:8000"
+    volumes:
+      - ${INVOICES_HOME:-../data}:/app/data
+    env_file:
+      - path: ${INVOICES_HOME:-../data}/.env
+        required: false
+    environment:
+      MYINVOICES_ENV: ${MYINVOICES_ENV:-prod}
+      MYINVOICES_LOG_LEVEL: ${MYINVOICES_LOG_LEVEL:-INFO}
+      MYINVOICES_DEMO_MODE: ${MYINVOICES_DEMO_MODE:-false}
+      MYINVOICES_KSEF_ENV: ${MYINVOICES_KSEF_ENV:-fake}
+
+  # ---- optional monitoring: docker compose --profile monitoring up -d (see docs/11-monitoring.md)
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      app:
+        condition: service_healthy
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:11.3.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:
