@@ -1,0 +1,29 @@
+"""Application settings, loaded from environment variables and an optional .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration. Environment variables use the ``MYINVOICES_`` prefix."""
+
+    model_config = SettingsConfigDict(env_prefix="MYINVOICES_", env_file=".env", extra="ignore")
+
+    env: str = Field(default="dev", description="Deployment environment name")
+    log_level: str = Field(default="INFO")
+    log_json: bool = Field(default=True, description="JSON logs (False: console renderer)")
+    data_dir: Path = Field(default=Path("data"), description="Database, secrets and exports")
+    demo_mode: bool = Field(default=False, description="Use the seeded synthetic demo dataset")
+    ksef_env: str = Field(
+        default="fake",
+        description="KSeF backend: fake (default), test, demo or prod. Real ones need opt-in.",
+    )
+    version: str = Field(default="0.1.0", description="Build version, e.g. a git SHA")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
