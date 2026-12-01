@@ -23,6 +23,9 @@ lint: ## Ruff lint + format check
 format: ## Auto-fix lint issues and format
 	cd $(BACKEND) && uv run ruff check . --fix && uv run ruff format .
 
+e2e: ## Browser tests (needs: uv run playwright install chromium)
+	cd backend && uv run pytest -m e2e --no-cov
+
 typecheck: ## mypy --strict
 	cd $(BACKEND) && uv run mypy
 

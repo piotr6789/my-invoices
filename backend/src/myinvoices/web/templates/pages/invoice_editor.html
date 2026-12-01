@@ -20,7 +20,7 @@
   <form method="get" action="/invoices/new" class="form-grid">
     <div class="field"><label for="contractor">Kontrahent</label>
       <select id="contractor" class="input" name="contractor">{% for c in contractors %}<option value="{{ c.id }}">{{ c.contractor.name }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="go">&nbsp;</label><button id="go" class="btn btn--primary" type="submit">Dalej</button></div>
+    <div class="field"><span class="field-spacer" aria-hidden="true">&nbsp;</span><button class="btn btn--primary" type="submit">Dalej</button></div>
   </form>
   <p class="muted">Pozycje zostaną skopiowane z ostatniej faktury tego kontrahenta.</p>
   {% else %}

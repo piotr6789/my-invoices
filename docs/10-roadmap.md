@@ -129,14 +129,14 @@ compose profile, mirroring my-portfolio.
 - [x] Uptime check + notification if KSeF sync has been failing for days
 
 ## Phase 8 — UX polish and hardening
-- [ ] Loader/transition pass on every screen (no layout shift, no blocking spinners)
-- [ ] Accessibility pass (contrast, keyboard, focus, reduced motion), responsive layouts
-- [ ] End-to-end browser tests (Playwright) for the monthly ritual, visual regression snapshots
-- [ ] Performance audit against budgets (LCP/INP/CLS)
+- [x] Loader/transition pass on every screen (CLS measured per page in the browser tests)
+- [x] Accessibility pass: axe (serious/critical) on every page in both themes, skip link, visible focus, reduced motion
+- [x] End-to-end browser tests (Playwright) for the monthly ritual (visual snapshots replaced by axe + CLS checks: pixel baselines differ per OS and fonts)
+- [x] Performance audit against budgets (Lighthouse CI from Phase 7 plus per-page CLS in the browser tests)
 - [x] Backup & restore of the database (scheduled daily, verified, CLI restore tested)
-- [ ] Data export (CSV of invoices and costs)
+- [x] Data export (CSV of invoices and costs) and PDF of the yearly report
 - [x] Security headers and strict CSP
-- [ ] Security review (local-only bind, secrets handling, dependency audit)
+- [x] Security review (`docs/12-security.md`)
 
 ## Phase 9 — Production cutover and publication
 - [ ] Parallel run: one or two months with this app next to inFakt (invoices still issued in inFakt),
