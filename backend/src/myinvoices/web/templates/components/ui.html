@@ -1,0 +1,69 @@
+{# UI component macros. Usage: {% from "components/ui.html" import pill, stat %} #}
+
+{% macro pill(value, text=none, size=none) -%}
+<span class="pill pill--{{ value|signclass }}{% if size %} pill--{{ size }}{% endif %}">{{ text if text else value|pct(signed=True) }}</span>
+{%- endmacro %}
+
+{% macro label_pill(text) -%}
+<span class="pill pill--primary">{{ text }}</span>
+{%- endmacro %}
+
+{% macro status_pill(status) -%}
+{% if status == "paid" %}<span class="pill pill--gain pill--dot">Opłacona</span>
+{%- elif status == "sent" %}<span class="pill pill--primary pill--dot">Wysłana do KSeF</span>
+{%- else %}<span class="pill pill--flat pill--dot">Szkic</span>{% endif %}
+{%- endmacro %}
+
+{% macro included_pill(included) -%}
+{% if included %}<span class="pill pill--gain">W księgowaniu</span>{% else %}<span class="pill pill--warn pill--dot">Nieuwzględniona</span>{% endif %}
+{%- endmacro %}
+
+{% macro badge(text, tone=1) -%}
+<span class="badge" data-tone="{{ tone }}" aria-hidden="true">{{ text[:4] }}</span>
+{%- endmacro %}
+
+{% macro stat(label, value, delta=none, size=none) -%}
+<div class="stat">
+  <span class="stat-label">{{ label }}</span>
+  <span class="stat-value{% if size %} stat-value--{{ size }}{% endif %} num">{{ value }}</span>
+  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}{{ caller() if caller else "" }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro segmented(label, options, selected, hx_url=none, hx_target=none, param="period", hx_indicator=none) -%}
+<div class="segmented" role="group" aria-label="{{ label }}">
+  {% for key, text in options %}
+  <button type="button" aria-pressed="{{ 'true' if key == selected else 'false' }}"
+    {% if hx_url %}hx-get="{{ hx_url }}?{{ param }}={{ key }}" hx-target="{{ hx_target }}" hx-swap="innerHTML" hx-sync="{{ hx_target }}:replace" hx-push-url="false"{% if hx_indicator %} hx-indicator="{{ hx_indicator }}"{% endif %}{% endif %}>{{ text }}</button>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro progress(percent, tone=1) -%}
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round|int }}">
+  <span style="--value: {{ percent }}%; --tone: var(--s{{ tone }})"></span>
+</div>
+{%- endmacro %}
+
+{# Skeleton shaped like a table: same rows and columns, so nothing shifts when data arrives. #}
+{% macro skeleton_table(rows=6, cols=5) -%}
+<div class="table-wrap" aria-hidden="true">
+  <table class="table"><tbody>
+    {% for _ in range(rows) %}<tr>{% for c in range(cols) %}<td><span class="skeleton skeleton--line" style="width: {{ 40 + ((loop.index0 * 17 + c * 23) % 50) }}%"></span></td>{% endfor %}</tr>{% endfor %}
+  </tbody></table>
+</div>
+{%- endmacro %}
+
+{% macro kpi(label, value, delta=none, note=none) -%}
+<div class="card stat">
+  <span class="stat-label">{{ label }}</span>
+  <span class="stat-value stat-value--md num">{{ value }}</span>
+  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}</div>{% elif note %}<span class="muted">{{ note }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro button_loader(text, url, target, swap="innerHTML", style="primary", include=none, indicator=none) -%}
+<button type="button" class="btn btn--{{ style }}" hx-post="{{ url }}" hx-target="{{ target }}" hx-swap="{{ swap }}"{% if indicator %} hx-indicator="{{ indicator }}"{% endif %}{% if include %} hx-include="{{ include }}"{% endif %}>
+  <span class="btn-spinner" aria-hidden="true"></span>{{ text }}
+</button>
+{%- endmacro %}

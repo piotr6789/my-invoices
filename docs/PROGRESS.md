@@ -7,7 +7,7 @@
 - Repo scaffolding and documentation created: `CLAUDE.md`, `docs/` (vision, architecture proposal,
   KSeF notes, testing, git workflow, monitoring proposal, roadmap, open questions).
 - **Phase 0 done (2026-12-01)**: backend skeleton, privacy guard, Docker, CI/security workflows and the auto-deploy pipeline (PRs #2, #3, #6). First live deploy verified: production container healthy at http://localhost:8000, old images removed, runner `invoices-pc` online.
-- **Next: Phase 1** (design system + clickable prototype, owner gate), light pastel blue based on `my-portfolio` tokens.
+- **Phase 1 built, awaiting the owner's gate**: pastel-blue design system (tokens, 9 icons, component gallery `/design`, SVG charts, motion) and a clickable prototype on synthetic data (Pulpit, Faktury + editor with live totals, Koszty with KSeF-fetch demo, Miesiąc with open/complete/booked/needs-re-booking states and obligations, Raporty, Ustawienia). The owner reviews the look; adjustments follow before Phase 2. See `docs/design/README.md`.
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
 ## Owner decisions so far
@@ -31,6 +31,7 @@
 ## Challenges log
 - `make` is not installed on the Windows host: added `scripts/check.ps1` as the local equivalent.
 - Writing regexes/paths through Python heredocs in bash mangled escapes (``, ``): edit files with the Edit tool instead.
+- Windows `read_text()` defaults to cp1250: always pass `encoding="utf-8"`; the OS mime database lacks `woff2` (registered explicitly in `static_files.py`).
 - Dev vs prod isolation: compose project `myinvoices-dev` on port 8001 vs production `myinvoices` on 8000 with `INVOICES_HOME`.
 
 ## Before making the repo public (checklist)

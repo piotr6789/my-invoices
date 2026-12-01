@@ -16,6 +16,15 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     log_json: bool = Field(default=True, description="JSON logs (False: console renderer)")
     data_dir: Path = Field(default=Path("data"), description="Database, secrets and exports")
+    static_dir: Path = Field(
+        default=Path(__file__).resolve().parents[3] / "frontend" / "static",
+        description="Directory with the frontend assets (CSS, JS, fonts)",
+    )
+    demo_latency_ms: int = Field(
+        default=350,
+        ge=0,
+        description="Prototype only: simulated latency of htmx partials, to judge loaders",
+    )
     demo_mode: bool = Field(default=False, description="Use the seeded synthetic demo dataset")
     ksef_env: str = Field(
         default="fake",

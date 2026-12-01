@@ -1,0 +1,205 @@
+/* Component library. Every value comes from tokens.css; the /design page shows all of it. */
+
+/* ---- Pills: results and labels ------------------------------------------------------------ */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pill--gain { background: var(--gain-soft); color: var(--gain); }
+.pill--loss { background: var(--loss-soft); color: var(--loss); }
+.pill--flat { background: var(--surface-2); color: var(--text-muted); }
+.pill--primary { background: var(--primary-soft); color: var(--on-primary-soft); }
+.pill--lg { font-size: var(--text-lg); padding: var(--space-2) var(--space-4); }
+
+/* ---- Stat: label, big value, optional delta ----------------------------------------------- */
+.stat { display: grid; gap: var(--space-1); }
+.stat-label { color: var(--text-muted); font-size: var(--text-sm); font-weight: 600; }
+.stat-value { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.stat-value--md { font-size: var(--text-xl); letter-spacing: -0.02em; }
+.stat-delta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+/* ---- Segmented control (period selector) -------------------------------------------------- */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+
+/* ---- Ticker badge ------------------------------------------------------------------------- */
+.badge {
+  --tone: var(--s1);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface));
+  border: 1.5px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  color: var(--text);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.badge[data-tone="1"] { --tone: var(--s1); }
+.badge[data-tone="2"] { --tone: var(--s2); }
+.badge[data-tone="3"] { --tone: var(--s3); }
+.badge[data-tone="4"] { --tone: var(--s4); }
+.badge[data-tone="5"] { --tone: var(--s5); }
+.badge[data-tone="6"] { --tone: var(--s6); }
+
+/* ---- Position row ------------------------------------------------------------------------- */
+.rows { display: grid; }
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 5.5rem; /* fixed result column keeps figures aligned */
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.row:last-child { border-bottom: 0; }
+
+/* Fixed-height list with its own scroll: the card never grows with the number of rows.
+   Scroll shadows (pure CSS) appear only on the side where more rows are hidden. */
+.rows--scroll {
+  max-height: 27rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  margin-top: var(--space-2);
+  background:
+    linear-gradient(var(--surface) 30%, transparent) top / 100% 2rem no-repeat local,
+    linear-gradient(transparent, var(--surface) 70%) bottom / 100% 2rem no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--shadow-color), transparent) top / 100% 0.75rem no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--shadow-color), transparent) bottom / 100% 0.75rem no-repeat scroll;
+}
+.rows--scroll:focus-visible { outline-offset: 4px; }
+
+/* A card whose list fills the card's height (set by its grid row) instead of enlarging the card:
+   the list is absolutely positioned, so it adds nothing to the card's intrinsic height. */
+.card--fill { display: flex; flex-direction: column; }
+.rows-fill { position: relative; flex: 1 1 auto; height: 27rem; margin-top: var(--space-2); }
+.rows-fill > .rows--scroll { position: absolute; inset: 0; max-height: none; margin-top: 0; }
+@media (min-width: 60rem) { .rows-fill { height: auto; min-height: 14rem; } }
+.row-ticker { font-weight: 800; }
+.row-sub { color: var(--text-muted); font-size: var(--text-sm); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.row .pill { justify-self: end; }
+.row-figures { display: grid; text-align: right; }
+.row-figures strong { font-weight: 700; }
+.row-figures span { color: var(--text-muted); font-size: var(--text-sm); }
+
+/* ---- Progress and legend ------------------------------------------------------------------ */
+.progress { height: 0.5rem; background: var(--surface-2); border-radius: var(--radius-pill);
+  overflow: hidden; }
+.progress > span {
+  display: block;
+  height: 100%;
+  width: var(--value, 0%);
+  border-radius: inherit;
+  background: var(--tone, var(--primary));
+  transition: width var(--dur-slow) var(--ease-out);
+}
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm); color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.legend-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--tone, var(--s1)); }
+
+/* ---- Buttons ------------------------------------------------------------------------------ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-weight: 700;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.btn:hover { background: var(--surface-2); }
+.btn--primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.btn--primary:hover { background: var(--primary); filter: brightness(0.96); }
+
+/* ---- Table (dense, numeric columns right-aligned) ----------------------------------------- */
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: left; color: var(--text-muted); font-weight: 600;
+  padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.table td { padding: var(--space-3); border-bottom: 1px solid var(--border); }
+.table tr:last-child td { border-bottom: 0; }
+.table .num-col { text-align: right; }
+
+/* ---- Loading: skeletons and stateful containers ------------------------------------------- */
+.skeleton {
+  background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-shine) 50%,
+    var(--skeleton-base) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+  border-radius: var(--radius-sm);
+}
+.skeleton--line { height: 0.875rem; }
+.skeleton--circle { border-radius: 50%; }
+.skeleton--block { height: 100%; min-height: 6rem; border-radius: var(--radius-md); }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Content and its skeleton share one grid cell: no layout shift while loading (CLS ~ 0). */
+.stateful { display: grid; }
+.stateful > * { grid-area: 1 / 1; min-width: 0; }
+.stateful > .state-skeleton { opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) linear; }
+.stateful.htmx-request > .state-skeleton { opacity: 1; }
+.stateful.htmx-request > .state-content { opacity: 0; }
+.stateful > .state-content { transition: opacity var(--dur-med) var(--ease-out); }
+
+/* ---- Feedback ----------------------------------------------------------------------------- */
+.error-state { display: grid; place-items: center; gap: var(--space-3); text-align: center;
+  padding: var(--space-6) var(--space-5); color: var(--text-muted); }
+.error-state h2 { color: var(--loss); }
+
+.toast-region { position: fixed; z-index: 50; inset: auto var(--space-4) calc(5.5rem + env(safe-area-inset-bottom)) var(--space-4);
+  display: grid; gap: var(--space-2); justify-items: center; pointer-events: none; }
+.toast {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  animation: toast-in var(--dur-med) var(--ease-out), toast-out var(--dur-med) var(--ease-out) 2.7s forwards;
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(0.75rem); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(0.75rem); } }
+@media (min-width: 60rem) { .toast-region { inset: auto var(--space-6) var(--space-6) auto; justify-items: end; } }
+
+/* ---- Design gallery helpers --------------------------------------------------------------- */
+.gallery { display: grid; gap: var(--space-5); }
+.gallery-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+.gallery-section > h2 { margin-bottom: var(--space-4); }
+.swatches { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
+.swatch { display: grid; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
+.swatch-chip { height: 3rem; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.type-sample { display: grid; gap: var(--space-2); }
+.stack { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }

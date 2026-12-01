@@ -1,0 +1,42 @@
+{% from "components/ui.html" import kpi, label_pill %}
+{% from "components/charts.html" import donut_chart, bar_chart %}
+{% set t = report.totals %}
+<div class="screen">
+  <div class="kpis">
+    {{ kpi("Przychód netto", t.revenue|money, note=("za rok 2026" if report.view == "year" else report.selected.title)) }}
+    {{ kpi("Koszty netto", t.costs_net|money, note="faktury z KSeF") }}
+    {{ kpi("Podatki i ZUS", (t.ryczalt + t.zus + t.vat7)|money, note="VAT-7, ryczałt, ZUS") }}
+    {{ kpi("Na rękę", t.profit|money, note="zysk po kosztach i podatkach") }}
+  </div>
+
+  <div class="split">
+    <section class="card" aria-labelledby="h-r-rev">
+      <div class="card-head"><h2 id="h-r-rev">Przychód w 2026</h2>{{ label_pill("netto") }}</div>
+      {{ bar_chart(bars, bar_labels, 480, 240, "Przychód netto w poszczególnych miesiącach roku", current=bars|length - 1) }}
+    </section>
+    <section class="card" aria-labelledby="h-r-split">
+      <div class="card-head"><h2 id="h-r-split">Gdzie idą wpłaty</h2></div>
+      {% call donut_chart(donut_geo, donut_labels, "Podział wpłat klientów") %}
+        <span class="stat-label">Na rękę</span>
+        <strong class="stat-value stat-value--md num">{{ t.profit|money }}</strong>
+      {% endcall %}
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="h-r-table">
+    <div class="card-head"><h2 id="h-r-table">{{ "Miesiąc po miesiącu" if report.view == "year" else report.selected.title }}</h2></div>
+    <div class="table-wrap">
+      <table class="table table--rows">
+        <thead><tr><th>Miesiąc</th><th class="num-col">Przychód</th><th class="num-col">Koszty</th><th class="num-col">Ryczałt</th><th class="num-col">ZUS</th><th class="num-col">VAT-7</th><th class="num-col">Na rękę</th></tr></thead>
+        <tbody>
+          {% for m in report.months %}
+          <tr><td class="cell-main">{{ m.label|capitalize }}</td><td class="num-col num">{{ m.revenue|money }}</td><td class="num-col num">{{ m.costs_net|money }}</td><td class="num-col num">{{ m.ryczalt|money }}</td><td class="num-col num">{{ m.zus|money }}</td><td class="num-col num">{{ m.vat7|money }}</td><td class="num-col num">{{ m.profit|money }}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if report.view == "year" %}
+        <tfoot><tr><td>Razem</td><td class="num-col num">{{ t.revenue|money }}</td><td class="num-col num">{{ t.costs_net|money }}</td><td class="num-col num">{{ t.ryczalt|money }}</td><td class="num-col num">{{ t.zus|money }}</td><td class="num-col num">{{ t.vat7|money }}</td><td class="num-col num">{{ t.profit|money }}</td></tr></tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,16 @@
+{% from "components/ui.html" import skeleton_table %}
+{# Same grid as the real content so nothing shifts when data arrives. #}
+<div class="screen">
+  <div class="kpis">
+    {% for _ in range(4) %}<div class="card stat"><span class="skeleton skeleton--line" style="width:6rem"></span><span class="skeleton" style="width:9rem;height:1.75rem"></span><span class="skeleton skeleton--line" style="width:7rem"></span></div>{% endfor %}
+  </div>
+  <div class="split">
+    <div class="card"><span class="skeleton skeleton--line" style="width:9rem"></span><div class="skeleton" style="height:11rem;margin-top:1rem"></div></div>
+    <div class="card"><span class="skeleton skeleton--line" style="width:8rem"></span>
+      <div style="display:grid;place-items:center;padding:1.5rem 0"><span class="skeleton skeleton--circle" style="width:13rem;height:13rem"></span></div></div>
+  </div>
+  <div class="deadlines">
+    {% for _ in range(3) %}<div class="card" style="display:grid;gap:.75rem"><span class="skeleton skeleton--line" style="width:5rem"></span><span class="skeleton" style="width:8rem;height:1.5rem"></span><span class="skeleton skeleton--line" style="width:6rem"></span></div>{% endfor %}
+  </div>
+  <div class="card"><span class="skeleton skeleton--line" style="width:9rem"></span>{{ skeleton_table(5, 6) }}</div>
+</div>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import segmented %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Miesiąc: {{ view.data.title }}</h1>
+    <p>Zamknięcie miesiąca, księgowanie i podatki do zapłaty</p>
+  </div>
+  {{ segmented("Stan prototypu", (("open", "Otwarty"), ("complete", "Kompletny"), ("booked", "Zaksięgowany"), ("stale", "Nowa faktura")), view.state, "/partials/month", "#month-content", param="state", hx_indicator="#month") }}
+</header>
+
+<div id="month" class="stateful">
+  <div id="month-content" class="state-content">{% include "partials/month_panel.html" %}</div>
+  <div class="state-skeleton" aria-hidden="true">
+    <div class="screen">
+      <div class="skeleton" style="height:5rem;border-radius:1rem"></div>
+      <div class="card"><span class="skeleton skeleton--line" style="width:10rem"></span><div class="skeleton" style="height:7rem;margin-top:1rem"></div></div>
+      <div class="obligations">{% for _ in range(3) %}<div class="card" style="display:grid;gap:.75rem"><span class="skeleton skeleton--line" style="width:5rem"></span><span class="skeleton" style="width:9rem;height:1.75rem"></span><span class="skeleton skeleton--line" style="width:100%"></span></div>{% endfor %}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import label_pill %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Ustawienia</h1>
+    <p>Dane sprzedawcy, konta i połączenie z KSeF</p>
+  </div>
+  {{ label_pill("Dane przykładowe") }}
+</header>
+
+<div class="screen">
+  <section class="card" aria-labelledby="h-seller">
+    <h2 id="h-seller" class="card-head">Sprzedawca</h2>
+    <div class="form-grid">
+      <div class="field"><label for="s-name">Nazwa</label><input id="s-name" class="input" value="Jan Przykładowy" readonly></div>
+      <div class="field"><label for="s-nip">NIP</label><input id="s-nip" class="input" value="000-000-00-00" readonly></div> {# privacy-ignore: placeholder #}
+      <div class="field"><label for="s-addr">Adres</label><input id="s-addr" class="input" value="ul. Przykładowa 1, 00-000 Miasto" readonly></div>
+      <div class="field"><label for="s-term">Domyślny termin płatności</label><input id="s-term" class="input" value="14 dni" readonly></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-ksef">
+    <h2 id="h-ksef" class="card-head">KSeF</h2>
+    <div class="notice notice--info">Tryb: <strong>{{ ksef_env }}</strong>. Nic nie jest wysyłane do prawdziwego KSeF; wysyłka zostanie włączona na ostatnim etapie projektu.</div>
+  </section>
+
+  <section class="card empty-state" aria-labelledby="h-more">
+    <h2 id="h-more">Edycja ustawień pojawi się w kolejnych etapach</h2>
+    <p>Ten ekran jest podglądem układu.</p>
+  </section>
+</div>
+{% endblock %}

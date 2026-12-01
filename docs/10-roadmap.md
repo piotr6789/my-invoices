@@ -39,13 +39,13 @@ Goal: an empty-but-professional app that builds, is tested, deploys itself and i
 ## Phase 1 — Design system and clickable prototype (owner gate)
 Goal: agree on the look before building features. Light pastel blue, calm, airy, few icons.
 
-- [ ] Design tokens (light + dark, contrast-tested), self-hosted font, app shell, navigation
-- [ ] Component gallery `/design`: cards, pills (status), segmented control, tables, forms,
+- [x] Design tokens (light + dark, contrast-tested), self-hosted font, app shell, navigation
+- [x] Component gallery `/design`: cards, pills (status), segmented control, tables, forms,
       skeletons, toasts, dialogs, stepper, empty states
-- [ ] Motion system: page transitions, skeleton → content crossfade, button progress states,
+- [x] Motion system: page transitions, skeleton → content crossfade, button progress states,
       optimistic UI where safe, `prefers-reduced-motion` respected
-- [ ] SVG charts (bars, area, donut) with animations
-- [ ] Prototype screens on synthetic data: Dashboard, Invoices, Costs, Month, Obligations, Reports
+- [x] SVG charts (bars, area, donut) with animations
+- [x] Prototype screens on synthetic data: Dashboard, Invoices, Costs, Month, Obligations, Reports
 - [ ] **Gate:** owner approves look and flow before domain work starts
 
 ## Phase 2 — Domain model and calculation engine (pure, no I/O)

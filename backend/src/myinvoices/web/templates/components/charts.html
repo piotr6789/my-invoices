@@ -1,0 +1,47 @@
+{# Chart macros. Geometry comes from myinvoices/web/charts.py #}
+
+{% macro donut_chart(geo, labels, aria_label) -%}
+<div class="donut" role="img" aria-label="{{ aria_label }}">
+  <svg viewBox="0 0 {{ geo.size }} {{ geo.size }}" aria-hidden="true" focusable="false">
+    {% for s in geo.segments %}
+    <path class="donut-seg" data-tone="{{ s.tone }}" d="{{ s.path }}" pathLength="100"
+          stroke-width="{{ geo.thickness }}" style="--i: {{ loop.index0 }}"/>
+    {% endfor %}
+  </svg>
+  {% for s in geo.segments %}
+  <div class="donut-chip" style="left: {{ s.chip_left|round(2) }}%; top: {{ s.chip_top|round(2) }}%; --i: {{ loop.index0 }}" aria-hidden="true">
+    <span class="legend-dot" data-tone="{{ s.tone }}"></span>{{ labels[s.index] }} <b>{{ s.share|pct(0) }}</b>
+  </div>
+  {% endfor %}
+  <div class="donut-center">{{ caller() if caller else "" }}</div>
+</div>
+{%- endmacro %}
+
+{% macro area_chart(geo, series, uid, aria_label) -%}
+{# series: output of charts.area_series(); it feeds the hover readout #}
+<div class="area" role="img" aria-label="{{ aria_label }}" data-width="{{ geo.width }}" data-height="{{ geo.height }}" data-series='{{ series|tojson }}'>
+  <svg viewBox="0 0 {{ geo.width }} {{ geo.height }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="area-{{ uid }}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style="stop-color: var(--s1); stop-opacity: 0.32"/>
+        <stop offset="1" style="stop-color: var(--s1); stop-opacity: 0"/>
+      </linearGradient>
+    </defs>
+    <path d="{{ geo.area }}" fill="url(#area-{{ uid }})"/>
+    <path class="area-line" d="{{ geo.line }}"/>
+  </svg>
+  <div class="area-marker" aria-hidden="true"><i></i></div>
+  <div class="chart-tooltip" aria-hidden="true"></div>
+</div>
+{%- endmacro %}
+
+{% macro bar_chart(bars, labels, width, height, aria_label, current=none) -%}
+<div class="bars" role="img" aria-label="{{ aria_label }}">
+  <svg viewBox="0 0 {{ width }} {{ height }}" aria-hidden="true" focusable="false">
+    {% for b in bars %}{% if b.path %}
+    <path class="bar{% if b.index == current %} bar--current{% endif %}" d="{{ b.path }}" style="--i: {{ b.index }}"/>
+    {% endif %}{% endfor %}
+  </svg>
+  <div class="bar-labels" aria-hidden="true">{% for l in labels %}<span>{{ l }}</span>{% endfor %}</div>
+</div>
+{%- endmacro %}
