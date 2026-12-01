@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -69,6 +69,13 @@ class ObligationView:
 
 
 @dataclass(frozen=True, slots=True)
+class Deadline:
+    period: Period
+    view: ObligationView
+    days_left: int
+
+
+@dataclass(frozen=True, slots=True)
 class MonthOverview:
     period: Period
     status: MonthStatus
@@ -80,6 +87,7 @@ class MonthOverview:
     changes: tuple[ObligationChange, ...]
     obligations: list[ObligationView]
     preview: list[ObligationView]  # what booking would compute now (empty when nothing to book)
+    history: list[BookingRevision]
 
 
 class MonthService:
@@ -179,7 +187,17 @@ class MonthService:
                 changes = diff_obligations(revision, fresh)
         obligations = view(list(revision.obligations)) if revision else []
         return MonthOverview(
-            period, status, issued, drafts, costs, revision, previous, changes, obligations, preview
+            period,
+            status,
+            issued,
+            drafts,
+            costs,
+            revision,
+            previous,
+            changes,
+            obligations,
+            preview,
+            history,
         )
 
     def periods(self) -> list[Period]:
@@ -188,6 +206,20 @@ class MonthService:
         found |= {r.cost.period for r in self.costs.all()}
         found |= self.bookings.booked_periods()
         return sorted(found, reverse=True)
+
+    def deadlines(self, today: date) -> list[Deadline]:
+        """Unpaid obligations of every booked month (latest revision), soonest due date first."""
+        accounts = self.accounts.all()
+        found: list[Deadline] = []
+        for period in self.bookings.booked_periods():
+            revision = self.bookings.history(period)[-1]
+            paid = self.payments.paid(period)
+            for obligation in revision.obligations:
+                if obligation.kind in paid:
+                    continue
+                view = ObligationView(obligation, accounts.get(obligation.kind), None)
+                found.append(Deadline(period, view, (obligation.due_date - today).days))
+        return sorted(found, key=lambda d: (d.view.obligation.due_date, d.view.obligation.kind))
 
     # -- actions -------------------------------------------------------------------------------
     def complete(self, period: Period) -> None:

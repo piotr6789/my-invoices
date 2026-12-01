@@ -1,0 +1,15 @@
+<div class="card-head"><h2 id="h-deadlines">Do zapłaty</h2><a href="/month">Miesiąc</a></div>
+{% if items %}
+<div class="deadlines">
+  {% for d in items %}{% set ob = d.view.obligation %}
+  <a class="card deadline" href="/month?period={{ '%04d-%02d'|format(d.period.year, d.period.month) }}">
+    <div class="deadline-head"><span class="obligation-type">{{ titles[ob.kind][0] }} · {{ d.period.label_pl }}</span>
+      <span class="pill pill--{{ 'loss' if d.days_left < 0 else ('warn' if d.days_left <= 14 else 'primary') }}">{% if d.days_left < 0 %}po terminie{% elif d.days_left == 0 %}dziś{% else %}za {{ d.days_left }} dni{% endif %}</span></div>
+    <strong class="obligation-amount num">{{ ob.amount|money }}</strong>
+    <span class="muted">termin {{ ob.due_date|date }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state"><p>Brak zaksięgowanych zobowiązań do zapłaty.</p></div>
+{% endif %}

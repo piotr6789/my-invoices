@@ -45,6 +45,8 @@
 }
 .input:hover { border-color: var(--primary); }
 .input:focus-visible { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px var(--primary-soft); }
+.input--narrow { width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.inline-form { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .input--num { text-align: right; font-variant-numeric: tabular-nums; }
 .lines { display: grid; gap: var(--space-2); }
 .line { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr) 6rem 5rem 8rem 6rem; align-items: center; }

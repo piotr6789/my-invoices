@@ -101,15 +101,15 @@ owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 ## Phase 5 — Month closing, booking and obligations
 Goal: the core monthly ritual from the requirements.
 
-- [ ] Month states: open → complete (owner marks "all invoices issued") → booked (rev N)
-- [ ] "Complete month" unlocks "Book month"; booking computes taxes from issued + cost invoices
+- [x] Month states: open → complete (owner marks "all invoices issued") → booked (rev N)
+- [x] "Complete month" unlocks "Book month"; booking computes taxes from issued + cost invoices
       of the right periods and marks used cost invoices as included (with the revision number)
-- [ ] Late invoice arrives after booking → month shows "needs re-booking" badge → re-book creates
+- [x] Late invoice arrives after booking → month shows "needs re-booking" badge → re-book creates
       revision N+1 and shows what changed (diff of each obligation)
-- [ ] Obligations panel: ZUS, lump-sum tax, VAT-7 — amount, type, due date, payee account with
+- [x] Obligations panel: ZUS, lump-sum tax, VAT-7 — amount, type, due date, payee account with
       copy buttons, optional "paid" flag; recalculated after every booking
-- [ ] Deadline strip on the dashboard ("VAT-7 due in 6 days")
-- [ ] Audit trail of bookings (who/when/inputs), immutable revisions
+- [x] Deadline strip on the dashboard ("VAT-7 due in 6 days")
+- [x] Audit trail of bookings (who/when/inputs), immutable revisions
 
 ## Phase 6 — Reports
 - [ ] Monthly summary: revenue, costs, profit, taxes, contributions, net in hand
@@ -146,6 +146,14 @@ compose profile, mirroring my-portfolio.
       LICENSE, SECURITY.md, history audit; publish from a **fresh repo with squashed history** if
       anything sensitive ever touched history (see PROGRESS "before going public")
 - [ ] Make repo public, enable branch protection and runner approval rules
+
+## Phase 10 — Tax policy review (last phase, owner-requested)
+Deliberately postponed by the owner until every other phase is done.
+- [ ] Revisit how ZUS, ryczałt and VAT-7 are calculated, together with the owner: rounding rules,
+      per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
+      due dates and holidays, ZUS schedule, accounting-month rules at month boundaries
+- [ ] Compare several real months against inFakt, then mark the rules `verified` in `docs/03-calculations.md`
+- [ ] Add regression tests for every rule changed
 
 ---
 

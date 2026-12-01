@@ -1,29 +1,34 @@
 {% from "components/ui.html" import status_pill, included_pill, label_pill %}
-{% set d = view.data %}
+{% set o = overview %}
+{% macro action(path, text, style="primary") -%}
+<button type="button" class="btn btn--{{ style }}" hx-post="/partials/month/{{ path }}" hx-vals='{"period": "{{ period_key }}"}' hx-target="#month-content" hx-indicator="#month"><span class="btn-spinner" aria-hidden="true"></span>{{ text }}</button>
+{%- endmacro %}
 <div class="screen">
   <ol class="stepper" aria-label="Etapy miesiąca" style="list-style:none;margin:0;padding:0">
-    {% for title, hint, state in view.steps %}
+    {% for title, hint, state in steps %}
     <li class="step" data-state="{{ state }}">{{ title }}<span>{{ hint }}</span></li>
     {% endfor %}
   </ol>
 
-  {% if view.state == "stale" %}
-  <div class="notice" role="status">Pobrano nową fakturę kosztową z listopada (Szkolenia Demo Sp. z o.o., {{ view.late_cost.vat|money }} VAT). Zaksięguj miesiąc ponownie, aby skorygować podatki.</div>
+  {% if status == "needs_rebooking" %}
+  <div class="notice" role="status">Od ostatniego księgowania zmieniły się dane miesiąca (np. nowa faktura kosztowa lub zmiana odliczenia VAT). Zaksięguj miesiąc ponownie, aby skorygować podatki.</div>
   {% endif %}
 
   <section class="card" aria-labelledby="h-month-inv">
     <div class="card-head">
       <h2 id="h-month-inv">Faktury w miesiącu</h2>
       <div class="filters">
-        {% if view.state == "open" %}
+        {% if status == "open" %}
           <a class="btn" href="/invoices/new">Wystaw fakturę</a>
-          <button type="button" class="btn btn--primary" disabled title="Najpierw wystaw wszystkie faktury">Zaksięguj</button>
-        {% elif view.state == "complete" %}
-          <button type="button" class="btn btn--primary" hx-get="/partials/month?state=booked" hx-target="#month-content" hx-indicator="#month" hx-push-url="false"><span class="btn-spinner" aria-hidden="true"></span>Zaksięguj miesiąc</button>
-        {% elif view.state == "stale" %}
-          <button type="button" class="btn btn--primary" hx-get="/partials/month?state=booked" hx-target="#month-content" hx-indicator="#month" hx-push-url="false"><span class="btn-spinner" aria-hidden="true"></span>Zaksięguj ponownie</button>
+          {% if o.invoices and not o.drafts %}{{ action("complete", "Oznacz jako kompletny") }}
+          {% else %}<button type="button" class="btn btn--primary" disabled title="Najpierw wystaw wszystkie faktury">Oznacz jako kompletny</button>{% endif %}
+        {% elif status == "complete" %}
+          {{ action("reopen", "Otwórz ponownie", "ghost") }}
+          {{ action("book", "Zaksięguj miesiąc") }}
+        {% elif status == "needs_rebooking" %}
+          {{ action("book", "Zaksięguj ponownie") }}
         {% else %}
-          {{ label_pill("Zaksięgowano (rewizja 1)") }}
+          {{ label_pill("Zaksięgowano (rewizja " ~ o.revision.number ~ ")") }}
         {% endif %}
       </div>
     </div>
@@ -31,64 +36,116 @@
       <table class="table">
         <thead><tr><th>Numer</th><th>Nabywca</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Status</th></tr></thead>
         <tbody>
-          {% for i in d.invoices %}
-          <tr><td class="cell-main">{{ i.number }}</td><td>{{ i.buyer }}</td><td class="num-col num">{{ i.net|money }}</td><td class="num-col num">{{ i.vat|money }}</td><td>{{ status_pill(i.status) }}</td></tr>
-          {% else %}
-          <tr><td colspan="5" class="muted">Brak faktur w tym miesiącu</td></tr>
+          {% for r in o.invoices %}{% set i = r.invoice %}
+          <tr><td><a class="cell-main" href="/invoices/{{ r.id }}">{{ i.number }}</a></td><td>{{ i.contractor.name }}</td><td class="num-col num">{{ i.totals.net|money }}</td><td class="num-col num">{{ i.totals.vat|money }}</td><td>{{ status_pill("issued") }}</td></tr>
           {% endfor %}
+          {% for r in o.drafts %}{% set i = r.invoice %}
+          <tr><td><a class="cell-main" href="/invoices/{{ r.id }}">Szkic</a></td><td>{{ i.contractor.name }}</td><td class="num-col num">{{ i.totals.net|money }}</td><td class="num-col num">{{ i.totals.vat|money }}</td><td>{{ status_pill("draft") }}</td></tr>
+          {% endfor %}
+          {% if not o.invoices and not o.drafts %}
+          <tr><td colspan="5" class="muted">Brak faktur w tym miesiącu</td></tr>
+          {% endif %}
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="card" aria-labelledby="h-month-cost">
-    <div class="card-head"><h2 id="h-month-cost">Koszty z KSeF</h2><span class="muted">{{ d.costs|length }} faktur</span></div>
+    <div class="card-head"><h2 id="h-month-cost">Koszty z KSeF</h2><span class="muted">{{ o.costs|length }} faktur, odliczenie VAT w %</span></div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Sprzedawca</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Księgowanie</th></tr></thead>
+        <thead><tr><th>Sprzedawca</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Odliczenie VAT</th><th>Księgowanie</th></tr></thead>
         <tbody>
-          {% for c in d.costs %}
-          <tr><td class="cell-main">{{ c.seller }}</td><td class="num-col num">{{ c.net|money }}</td><td class="num-col num">{{ c.vat|money }}</td>
-            <td>{% set inc = true if view.state == "booked" else (c.included if view.state == "stale" else false) %}{{ included_pill(inc) }}</td></tr>
+          {% for c in o.costs %}{% set cost = c.record.cost %}
+          <tr>
+            <td><div class="cell-main">{{ cost.seller_name }}</div><div class="cell-sub">{{ cost.number }} · KSeF …{{ cost.ksef_number[-7:] }}</div></td>
+            <td class="num-col num">{{ cost.net|money }}</td>
+            <td class="num-col num">{{ cost.vat|money }}</td>
+            <td>
+              <form class="inline-form" hx-post="/partials/month/deduction" hx-target="#month-content" hx-indicator="#month" hx-trigger="change">
+                <input type="hidden" name="period" value="{{ period_key }}">
+                <input type="hidden" name="ksef_number" value="{{ cost.ksef_number }}">
+                <input class="input input--narrow num" name="percent" inputmode="decimal" aria-label="Procent odliczenia VAT" value="{{ c.record.deduction_override if c.record.deduction_override is not none else '' }}" placeholder="{{ c.effective_percent|int }}">
+                <span class="cell-sub">{{ {"invoice": "z faktury", "seller": "reguła sprzedawcy", "default": "domyślne"}[c.source] }}</span>
+              </form>
+            </td>
+            <td>{{ included_pill(c.record.included_in_revision is not none) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">Brak faktur kosztowych w tym miesiącu</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </section>
 
-  {% if view.state == "stale" and view.previous %}
+  {% if status == "needs_rebooking" and o.changes %}
   <section class="card" aria-labelledby="h-diff">
     <div class="card-head"><h2 id="h-diff">Co się zmieni po ponownym księgowaniu</h2></div>
     <div class="diff">
-      {% for old, new in zip(view.previous, view.obligations) %}
-      <div class="diff-row"><strong>{{ new.title }}</strong>
-        <span class="num"><span class="diff-arrow">{{ old.amount|money }} →</span> <strong>{{ new.amount|money }}</strong></span></div>
+      {% for ch in o.changes %}
+      <div class="diff-row"><strong>{{ titles[ch.kind][0] }}</strong>
+        <span class="num"><span class="diff-arrow">{{ ch.before|money }} →</span> <strong>{{ ch.after|money }}</strong></span></div>
       {% endfor %}
     </div>
   </section>
   {% endif %}
 
-  {% if view.obligations %}
+  {% if o.obligations %}
   <section aria-labelledby="h-obl">
-    <div class="card-head"><h2 id="h-obl">Do zapłaty</h2><span class="muted">Próbne stawki, nie porada podatkowa</span></div>
+    <div class="card-head"><h2 id="h-obl">Do zapłaty</h2><span class="muted">Szacunek do własnej kontroli, nie porada podatkowa</span></div>
     <div class="obligations">
-      {% for o in view.obligations %}
+      {% for v in o.obligations %}{% set ob = v.obligation %}{% set t = titles[ob.kind] %}
       <article class="card obligation">
-        <span class="obligation-type">{{ o.title }}: {{ o.kind }}</span>
-        <strong class="obligation-amount num">{{ o.amount|money }}</strong>
+        <span class="obligation-type">{{ t[0] }}: {{ t[1] }}</span>
+        <strong class="obligation-amount num">{{ ob.amount|money }}</strong>
+        {% if ob.parts %}
         <dl class="obligation-meta">
-          <div><dt>Termin</dt><dd>{{ o.due|date }}</dd></div>
-          <div><dt>Pozostało</dt><dd><span class="pill pill--{{ 'warn' if o.days_left <= 14 else 'primary' }}">{{ o.days_left }} dni</span></dd></div>
+          {% for p in ob.parts %}<div><dt>{{ p.label }}</dt><dd class="num">{{ p.amount|money }}</dd></div>{% endfor %}
         </dl>
-        <div class="account"><span>{{ o.account }}</span><button type="button" class="copy-btn" data-copy="{{ o.account }}">Kopiuj</button></div>
+        {% endif %}
+        <dl class="obligation-meta">
+          <div><dt>Termin</dt><dd>{{ ob.due_date|date }}</dd></div>
+          <div><dt>Pozostało</dt><dd>
+            {% if v.paid_at %}<span class="pill pill--gain">Opłacone</span>
+            {% else %}{% set left = days_left[ob.kind] %}<span class="pill pill--{{ 'loss' if left < 0 else ('warn' if left <= 14 else 'primary') }}">{% if left < 0 %}po terminie{% else %}{{ left }} dni{% endif %}</span>{% endif %}
+          </dd></div>
+        </dl>
+        {% if v.payee_account %}
+        <div class="account"><span>{{ v.payee_account }}</span><button type="button" class="copy-btn" data-copy="{{ v.payee_account }}">Kopiuj</button></div>
+        {% else %}
+        <div class="account"><span class="muted">Brak numeru konta: uzupełnij w <a href="/settings">Ustawieniach</a></span></div>
+        {% endif %}
+        <div class="filters">
+          <button type="button" class="btn btn--ghost" hx-post="/partials/month/paid" hx-vals='{"period": "{{ period_key }}", "kind": "{{ ob.kind.value }}", "value": "{{ "" if v.paid_at else "true" }}"}' hx-target="#month-content" hx-indicator="#month">{{ "Cofnij opłacenie" if v.paid_at else "Oznacz jako opłacone" }}</button>
+        </div>
       </article>
       {% endfor %}
     </div>
+  </section>
+  {% elif o.preview %}
+  <section class="card empty-state" aria-labelledby="h-nobook">
+    <h2 id="h-nobook">Podatki jeszcze nie zaksięgowane</h2>
+    <p>Wstępnie: {% for v in o.preview %}{{ titles[v.obligation.kind][0] }} {{ v.obligation.amount|money }}{% if not loop.last %} · {% endif %}{% endfor %}. Oznacz miesiąc jako kompletny i zaksięguj, aby zapisać kwoty, terminy i konta do zapłaty.</p>
   </section>
   {% else %}
   <section class="card empty-state" aria-labelledby="h-nobook">
     <h2 id="h-nobook">Podatki jeszcze nie policzone</h2>
     <p>Po zaksięgowaniu miesiąca pojawią się tu kwoty, terminy i numery kont do zapłaty.</p>
+  </section>
+  {% endif %}
+
+  {% if o.history %}
+  <section class="card" aria-labelledby="h-history">
+    <div class="card-head"><h2 id="h-history">Historia księgowań</h2><span class="muted">Rewizje są niezmienne</span></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Rewizja</th><th>Zaksięgowano</th><th class="num-col">Faktur sprzedaży</th><th class="num-col">Faktur kosztowych</th></tr></thead>
+      <tbody>
+        {% for r in o.history|reverse %}
+        <tr><td class="cell-main">{{ r.number }}</td><td class="num">{{ r.booked_at.date()|date }} {{ r.booked_at.strftime("%H:%M") }}</td><td class="num-col num">{{ r.invoice_numbers|length }}</td><td class="num-col num">{{ r.cost_ids|length }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
   </section>
   {% endif %}
 </div>

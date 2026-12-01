@@ -23,7 +23,13 @@ from myinvoices.observability.middleware import ObservabilityMiddleware
 from myinvoices.services.demo import seed_demo, seed_demo_inbox
 from myinvoices.services.ksef_sync import SyncCoordinator
 from myinvoices.web import routes as web_routes
-from myinvoices.web import routes_contractors, routes_costs, routes_invoices
+from myinvoices.web import (
+    routes_contractors,
+    routes_costs,
+    routes_invoices,
+    routes_month,
+    routes_tax,
+)
 from myinvoices.web.static_files import VersionedStaticFiles
 from myinvoices.web.templating import build_templates
 
@@ -96,6 +102,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_invoices.router)
     app.include_router(routes_contractors.router)
     app.include_router(routes_costs.router)
+    app.include_router(routes_month.router)
+    app.include_router(routes_tax.router)
     app.include_router(web_routes.router)
     app.mount("/static", VersionedStaticFiles(directory=settings.static_dir), name="static")
     return app
