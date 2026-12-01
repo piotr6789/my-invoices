@@ -143,7 +143,7 @@ def test_unknown_invoices_and_drafts_cannot_be_sent(client: TestClient) -> None:
 
 
 def test_a_real_environment_is_not_available_in_this_build(tmp_path: Path) -> None:
-    with pytest.raises(KsefEnvironmentNotEnabledError, match="only 'fake'"):
+    with pytest.raises(KsefEnvironmentNotEnabledError, match="needs"):
         build_ksef_client("prod", lambda: NOW)
     settings = Settings(data_dir=tmp_path, ksef_env="prod", ksef_sync_on_start=False)
     with TestClient(create_app(settings)) as prod_client:

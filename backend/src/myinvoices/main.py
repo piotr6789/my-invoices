@@ -82,7 +82,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.clock = lambda: datetime.now().astimezone()
     app.state.sync = None
     try:
-        app.state.ksef_client = build_ksef_client(settings.ksef_env, app.state.clock)
+        app.state.ksef_client = build_ksef_client(
+            settings.ksef_env,
+            app.state.clock,
+            token=settings.ksef_token.get_secret_value() if settings.ksef_token else None,
+            nip=settings.ksef_nip,
+        )
     except KsefEnvironmentNotEnabledError:
         app.state.ksef_client = None  # features needing KSeF are disabled and say so
     app.add_middleware(GZipMiddleware, minimum_size=500)
