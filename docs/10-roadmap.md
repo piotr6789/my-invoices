@@ -24,10 +24,17 @@ Goal: an empty-but-professional app that builds, is tested, deploys itself and i
       (blocks NIPs, IBANs, tokens, PDFs/XMLs outside fixtures, `Co-Authored-By` trailers)
 - [ ] CI on GitHub-hosted runners: lint, types, tests+coverage, Docker build + smoke test,
       `pip-audit`, gitleaks; PR template, issue templates, CODEOWNERS, Dependabot
-- [ ] **Continuous deployment (ADR-0002)**: self-hosted runner on the Windows machine; `deploy.yml`
-      on push to `main` only; SHA-tagged image; health-gated swap; old image deleted after success;
-      automatic rollback on failure; pre-deploy backup of `data/`
-- [ ] Tested deploy script (control-flow tests, like in my-portfolio)
+- [ ] **Continuous deployment (ADR-0002)**, modelled on `my-offers-agent-ai` (Windows, PowerShell):
+  - [ ] Dedicated runner for this repo (`C:ctions-runner-invoices`, label `my-invoices`), started
+        hidden at sign-in via a Startup-folder shortcut; connects out only, no open ports
+  - [ ] Separate production folder `C:\projekty\my-invoices-prod` (`.env`, `data/`) pointed to by the
+        repo variable `INVOICES_HOME`; compose refuses to start without it, so a dev checkout can
+        never replace the running app by accident
+  - [ ] `deploy.yml` on push to `main` (+ `workflow_dispatch`), never on PRs: load PATH from the
+        registry, check prod folder, run tests, SHA-tagged build, `docker compose up -d`, wait for
+        `/ready`, then prune old images; on failure keep/restore the previous container (rollback)
+  - [ ] Pre-deploy backup of the production `data/`
+  - [ ] Control-flow tests of the deploy logic
 
 ## Phase 1 — Design system and clickable prototype (owner gate)
 Goal: agree on the look before building features. Light pastel blue, calm, airy, few icons.
@@ -64,14 +71,18 @@ Goal: the full monthly invoice flow works locally: draft → issued, PDF generat
 - [ ] Invoice editor: pick contractor → prefilled lines from last month → change hours/rates/VAT →
       live totals (HTMX) → issue (locks the invoice)
 - [ ] Issued invoices list with filters (month, contractor, status), detail view
-- [ ] PDF rendering in inFakt-like layout (own template, no inFakt branding) incl. KSeF QR slot ❓
+- [ ] PDF rendering with the same information as inFakt's but a cleaner own design, incl. KSeF QR slot
 - [ ] Demo seed (`DEMO_MODE`) with fully synthetic data and a visible banner
 
-## Phase 4 — KSeF integration (TEST environment only)
-Goal: send and receive real e-invoices end to end, safely. Details in `docs/04-ksef.md`.
+## Phase 4 — KSeF integration (against a fake client; nothing is sent)
+Goal: build the whole send/receive flow safely. **The owner does not want anything actually sent to
+KSeF until the final stage (Phase 9).** Everything is built and tested against a `FakeKsefClient`
+and recorded, anonymized responses. Live calls to the KSeF TEST environment happen only after the
+owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 
 - [ ] ADR-0003: own thin `httpx` client vs. community SDK (evaluate `ksef2` maturity)
-- [ ] Config for TEST / DEMO / PROD environments; PROD gated behind explicit opt-in + UI banner
+- [ ] `KsefClient` interface with `FakeKsefClient` as the default; config for FAKE / TEST / DEMO / PROD,
+      real environments gated behind explicit opt-in + UI banner
 - [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
 - [ ] FA(3) XML builder from the domain invoice + **XSD validation** before sending
 - [ ] Send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
@@ -124,10 +135,11 @@ compose profile, mirroring my-portfolio.
 - [ ] Security review (local-only bind, headers, secrets handling, dependency audit)
 
 ## Phase 9 — Production cutover and publication
-- [ ] Parallel run: one or two months issuing on TEST/DEMO and comparing every number with inFakt
+- [ ] Parallel run: one or two months with this app next to inFakt (invoices still issued in inFakt),
+      comparing every number; first real KSeF send on TEST only with the owner's go-ahead
 - [ ] Owner reviews tax logic with an accountant (or against inFakt) → rules marked `verified`
 - [ ] Switch `KSEF_ENV=prod`, issue first real invoice with the owner watching
-- [ ] Retire inFakt usage for invoicing ❓
+- [ ] Retire inFakt (owner's goal: replace it completely)
 - [ ] Public-readiness: README showpiece (architecture diagram, screenshots on demo data, badges),
       LICENSE, SECURITY.md, history audit; publish from a **fresh repo with squashed history** if
       anything sensitive ever touched history (see PROGRESS "before going public")
