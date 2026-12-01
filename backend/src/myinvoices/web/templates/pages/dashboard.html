@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import segmented, label_pill %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Pulpit</h1>
+    <p>Przychody, koszty i podatki w jednym miejscu</p>
+  </div>
+  {{ segmented("Okres", periods, view.period, "/partials/dashboard", "#dashboard-content", hx_indicator="#dashboard") }}
+</header>
+
+<div id="dashboard" class="stateful">
+  <div id="dashboard-content" class="state-content">
+    {% include "partials/dashboard_content.html" %}
+  </div>
+  <div class="state-skeleton" aria-hidden="true">
+    {% include "partials/dashboard_skeleton.html" %}
+  </div>
+</div>
+{% endblock %}

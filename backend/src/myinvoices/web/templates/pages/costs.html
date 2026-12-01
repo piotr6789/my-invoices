@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import segmented, skeleton_table, button_loader, pill %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Koszty</h1>
+    <p>Faktury zakupu pobrane z KSeF</p>
+  </div>
+  <div class="filters">
+    <span class="pill pill--primary pill--dot">Ostatnia synchronizacja: dziś 08:12</span>
+    {{ button_loader("Pobierz z KSeF", "/partials/costs/fetch", "#costs-content", indicator="this, #costs") }}
+  </div>
+</header>
+
+<section class="card" aria-labelledby="h-costs">
+  <div class="card-head">
+    <h2 id="h-costs">Faktury kosztowe</h2>
+    {{ segmented("Filtr", filters, selected, "/partials/costs", "#costs-content", param="filter", hx_indicator="#costs") }}
+  </div>
+  <div id="costs" class="stateful">
+    <div id="costs-content" class="state-content">{% include "partials/costs_table.html" %}</div>
+    <div class="state-skeleton">{{ skeleton_table(6, 6) }}</div>
+  </div>
+</section>
+{% endblock %}

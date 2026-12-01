@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import segmented %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Raporty</h1>
+    <p>Zyski, koszty, podatki i składki</p>
+  </div>
+  {{ segmented("Zakres", views, report.view, "/partials/reports", "#reports-content", param="view", hx_indicator="#reports") }}
+</header>
+
+<div id="reports" class="stateful">
+  <div id="reports-content" class="state-content">{% include "partials/reports_content.html" %}</div>
+  <div class="state-skeleton" aria-hidden="true">
+    <div class="screen">
+      <div class="kpis">{% for _ in range(4) %}<div class="card stat"><span class="skeleton skeleton--line" style="width:6rem"></span><span class="skeleton" style="width:9rem;height:1.75rem"></span></div>{% endfor %}</div>
+      <div class="split"><div class="card"><div class="skeleton" style="height:12rem"></div></div><div class="card"><div style="display:grid;place-items:center;padding:1rem 0"><span class="skeleton skeleton--circle" style="width:13rem;height:13rem"></span></div></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

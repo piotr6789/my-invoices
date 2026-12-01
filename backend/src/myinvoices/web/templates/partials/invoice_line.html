@@ -1,0 +1,8 @@
+{# One invoice line. Expects `n` (index), `line` (LineInput), `vat_options`. #}
+<div class="line">
+  <input class="input" name="name_{{ n }}" value="{{ line.name }}" aria-label="Nazwa pozycji" placeholder="Nazwa pozycji">
+  <input class="input input--num" name="qty_{{ n }}" value="{{ line.quantity|num(0) if line.quantity == line.quantity.to_integral_value() else line.quantity|num }}" inputmode="decimal" aria-label="Ilość">
+  <input class="input" name="unit_{{ n }}" value="{{ line.unit }}" aria-label="Jednostka" placeholder="szt.">
+  <input class="input input--num" name="price_{{ n }}" value="{{ line.unit_net|num }}" inputmode="decimal" aria-label="Cena netto">
+  <select class="input" name="vat_{{ n }}" aria-label="Stawka VAT">{% for v in vat_options %}<option{% if v == line.vat_label %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+</div>

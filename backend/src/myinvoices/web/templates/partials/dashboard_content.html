@@ -1,0 +1,43 @@
+{% from "components/ui.html" import pill, kpi, status_pill, label_pill %}
+{% from "components/charts.html" import donut_chart, bar_chart %}
+<div class="screen">
+  <div class="kpis">
+    {{ kpi("Przychód netto", view.revenue|money, delta=view.revenue_delta, note="w wybranym okresie") }}
+    {{ kpi("Koszty netto", view.costs|money, note="faktury z KSeF") }}
+    {{ kpi("Podatki i ZUS", view.taxes|money, note="VAT-7, ryczałt, ZUS") }}
+    {{ kpi("Na rękę", view.profit|money, note="po podatkach i kosztach") }}
+  </div>
+
+  <div class="split">
+    <section class="card" aria-labelledby="h-revenue">
+      <div class="card-head"><h2 id="h-revenue">Przychód w miesiącach</h2>{{ label_pill("netto") }}</div>
+      {{ bar_chart(bars, bar_labels, 480, 240, "Przychód netto w poszczególnych miesiącach", current=bars|length - 1) }}
+    </section>
+    <section class="card" aria-labelledby="h-split">
+      <div class="card-head"><h2 id="h-split">Z wpłat klientów</h2></div>
+      {% call donut_chart(donut_geo, donut_labels, "Podział wpłat: na rękę, ryczałt, ZUS, VAT, koszty") %}
+        <span class="stat-label">Na rękę</span>
+        <strong class="stat-value stat-value--md num">{{ view.profit|money }}</strong>
+      {% endcall %}
+    </section>
+  </div>
+
+  <section aria-labelledby="h-deadlines">
+    <div class="card-head"><h2 id="h-deadlines">Do zapłaty za listopad</h2><a href="/month?state=booked">Szczegóły</a></div>
+    <div class="deadlines">
+      {% for o in view.deadlines %}
+      <a class="card deadline" href="/month?state=booked">
+        <div class="deadline-head"><span class="obligation-type">{{ o.title }}</span>
+          <span class="pill pill--{{ 'warn' if o.days_left <= 14 else 'primary' }}">za {{ o.days_left }} dni</span></div>
+        <strong class="obligation-amount num">{{ o.amount|money }}</strong>
+        <span class="muted">termin {{ o.due|date }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-recent">
+    <div class="card-head"><h2 id="h-recent">Ostatnie faktury</h2><a href="/invoices">Wszystkie</a></div>
+    {% set items = view.recent %}{% include "partials/invoices_table.html" %}
+  </section>
+</div>
