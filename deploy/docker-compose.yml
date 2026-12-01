@@ -18,9 +18,9 @@ services:
     ports:
       - "${MYINVOICES_BIND:-127.0.0.1}:${MYINVOICES_PORT:-8000}:8000"
     volumes:
-      - ${INVOICES_HOME:-../data}:/app/data
+      - ${INVOICES_HOME:-..}/data:/app/data
     env_file:
-      - path: ${INVOICES_HOME:-../data}/.env
+      - path: ${INVOICES_HOME:-..}/.env
         required: false
     environment:
       MYINVOICES_ENV: ${MYINVOICES_ENV:-prod}
