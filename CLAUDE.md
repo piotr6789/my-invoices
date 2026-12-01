@@ -45,7 +45,7 @@ workflow + separate prod folder; copy this CI/CD approach**, see its `docs/SETUP
 
 ## 3. Tech stack (proposed in `docs/01-architecture.md`, ADRs record final decisions)
 
-Same family as my-portfolio: Python 3.13 + uv, FastAPI, Jinja2 + HTMX, plain-CSS design tokens,
+Same family as my-portfolio: Python 3.15 + uv, FastAPI, Jinja2 + HTMX, plain-CSS design tokens,
 server-rendered SVG charts, SQLAlchemy 2 + Alembic + SQLite, Pydantic v2, httpx, structlog,
 Prometheus metrics; tests with pytest, hypothesis, respx; ruff + mypy --strict.
 If a decision changes, add a new ADR in `docs/adr/` instead of silently diverging.
