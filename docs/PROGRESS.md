@@ -6,7 +6,7 @@
 
 - Repo scaffolding and documentation created: `CLAUDE.md`, `docs/` (vision, architecture proposal,
   KSeF notes, testing, git workflow, monitoring proposal, roadmap, open questions).
-- **No application code yet.** Owner answered the open questions (see decisions). Next: Phase 0.
+- **Phase 0 in progress**: backend skeleton, privacy guard, Docker and CI done (PRs #2-#3). Remaining: self-hosted runner + deploy pipeline (PowerShell, health-gated, rollback).
 - Reference project: `piotr6789/my-portfolio` (same stack, CI/CD, docs layout, design system).
 
 ## Owner decisions so far
@@ -28,7 +28,9 @@
   tracker. Rejected: CSV hours import.
 
 ## Challenges log
-_(empty — record problems met and how they were solved)_
+- `make` is not installed on the Windows host: added `scripts/check.ps1` as the local equivalent.
+- Writing regexes/paths through Python heredocs in bash mangled escapes (``, ``): edit files with the Edit tool instead.
+- Dev vs prod isolation: compose project `myinvoices-dev` on port 8001 vs production `myinvoices` on 8000 with `INVOICES_HOME`.
 
 ## Before making the repo public (checklist)
 - Audit history and PR refs for sensitive data; prefer publishing a fresh repo with squashed history.

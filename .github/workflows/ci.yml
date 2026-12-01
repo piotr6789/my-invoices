@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Lint, types, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Type check (mypy strict)
+        run: uv run mypy
+      - name: Tests with coverage gate (>= 85%)
+        run: uv run pytest
+      - name: Domain and KSeF adapter coverage gate (>= 95%)
+        run: uv run coverage report --include="*/myinvoices/domain/*,*/myinvoices/integrations/ksef/*" --fail-under=95
+
+  privacy:
+    name: Privacy and commit hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: No real invoice or personal data in the tree
+        run: python3 scripts/privacy_check.py
+      - name: No co-author or AI attribution trailers in pull request commits
+        if: github.event_name == 'pull_request'
+        run: |
+          if git log --format=%B "origin/${{ github.base_ref }}..HEAD" | grep -qiE '^co-authored-by:'; then
+            echo "Commits must not contain Co-Authored-By trailers"; exit 1
+          fi
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose files
+        run: docker compose -f deploy/docker-compose.yml --profile monitoring config --quiet
+      - name: Build and start the stack
+        run: |
+          mkdir -p data
+          export MYINVOICES_UID=$(id -u) MYINVOICES_GID=$(id -g)
+          docker compose -f deploy/docker-compose.yml up -d --build --wait --wait-timeout 120
+      - name: Smoke test endpoints
+        run: |
+          curl --fail --silent http://localhost:8000/health
+          curl --fail --silent http://localhost:8000/ready
+          curl --fail --silent http://localhost:8000/metrics | grep -q myinvoices_build_info
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down -v

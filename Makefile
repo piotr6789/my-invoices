@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
 BACKEND := backend
+export COMPOSE_PROJECT_NAME ?= myinvoices-dev
+export MYINVOICES_PORT ?= 8001
 COMPOSE := docker compose -f deploy/docker-compose.yml
 export MYINVOICES_UID ?= $(shell id -u)
 export MYINVOICES_GID ?= $(shell id -g)
