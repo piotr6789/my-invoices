@@ -24,14 +24,12 @@
   color: var(--text);
 }
 .brand:hover { text-decoration: none; }
-.brand-mark {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: conic-gradient(var(--s1) 0 45%, var(--s2) 0 75%, var(--s3) 0 100%);
-  mask: radial-gradient(circle, transparent 38%, #000 40%);
-  -webkit-mask: radial-gradient(circle, transparent 38%, #000 40%);
-}
+.brand-mark { width: 1.75rem; height: 1.75rem; flex: none; }
+.brand-mark .bm-bg { fill: var(--primary); }
+.brand-mark .bm-page { fill: #fff; }
+.brand-mark .bm-fold { fill: var(--s4); }
+.brand-mark .bm-line { stroke: var(--link); }
+:root[data-theme="dark"] .brand-mark .bm-line { stroke: #1F5C9E; }
 
 .nav { display: flex; flex-direction: column; gap: var(--space-1); }
 .nav-link {
