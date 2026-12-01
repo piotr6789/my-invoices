@@ -33,10 +33,20 @@ to a third party and are not pleasant to use. This project is built around three
 3. **Smooth and beautiful.** A calm light and dark interface with skeleton loaders, transitions and
    performance budgets, so "feels fast" is measured rather than hoped for.
 
+## Screenshots
+
+Synthetic demo data (`MYINVOICES_DEMO_MODE=true`), dark and light themes.
+
+| | |
+|---|---|
+| ![Dashboard, dark](docs/images/dashboard-dark.png) | ![Dashboard, light](docs/images/dashboard-light.png) |
+| ![Month closing and booking](docs/images/month.png) | ![Yearly report](docs/images/reports.png) |
+
 ## Status
 
-The project is developed **UI-first on synthetic data**, then the real domain, persistence and KSeF
-integration replace the prototype step by step.
+Developed UI-first on synthetic data, then the real domain, persistence and KSeF integration replaced
+the prototype step by step. Everything below is implemented and running; **sending invoices to KSeF
+is deliberately switched off** until the tax calculations are calibrated against real months.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -44,16 +54,16 @@ integration replace the prototype step by step.
 | 1. Design system and prototype | Pastel-blue tokens, component gallery, charts, clickable screens | Done |
 | 2. Domain and calculation engine | Invoices, VAT, numbering, tax engine, booking revisions | Done |
 | 3. Persistence and invoicing | SQLite, contractors, invoice editor, PDF, demo mode | Done |
-| 4. KSeF integration | FA(3) XML, send, fetch cost invoices (against a fake client first) | Next |
-| 5. Month closing and booking | Close, book, re-book with diff, obligations | Planned |
-| 6. Reports | Monthly and yearly summaries | Planned |
-| 7. Monitoring | Prometheus, Grafana, Loki, web vitals | Planned |
-| 8. Polish and hardening | Accessibility, E2E tests, backups | Planned |
-| 9. Cutover and publication | Parallel run, production KSeF, going public | Planned |
+| 4. KSeF integration | FA(3) XML, fake client, read-only fetch of cost invoices; send disabled | Done (read-only) |
+| 5. Month closing and booking | Close, book, re-book with diff, obligations with due dates and accounts | Done |
+| 6. Reports | Monthly and yearly summaries, CSV | Done |
+| 7. Monitoring | Prometheus, Grafana, Loki, Web Vitals, alert rules | Done |
+| 8. Polish and hardening | CSP, backups, Playwright + axe tests, PDF and CSV exports | Done |
+| 9. Cutover and publication | inFakt comparison, history audit, publishing checklist; KSeF send gated | Prepared |
+| 10. Tax policy calibration | Rounding, deduction percentages, ZUS schedule, verified rules | Next |
 
-Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). Invoicing (contractors, editor,
-issuing, PDF) is real and persisted; the dashboard, costs, month closing and reports still show clearly
-labelled sample data and sample tax rates until their phases.
+Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). Tax figures are estimates
+until Phase 10 marks the rules `verified`.
 
 ## The monthly ritual
 
@@ -99,9 +109,9 @@ More detail: [`docs/01-architecture.md`](docs/01-architecture.md), [`docs/00-vis
 |---|---|
 | Language / runtime | Python 3.15, managed with [uv](https://docs.astral.sh/uv/) |
 | Web | FastAPI, Jinja2 + HTMX, plain-CSS design tokens (light and dark), server-rendered SVG charts |
-| Data | SQLAlchemy 2, Alembic, SQLite (from Phase 3) |
-| Quality | pytest, Hypothesis (property tests), pytest-cov, ruff, mypy `--strict`, pre-commit |
-| Observability | structlog (JSON logs), Prometheus metrics, Grafana (opt-in profile, Phase 7) |
+| Data | SQLAlchemy 2, Alembic, SQLite with daily verified backups |
+| Quality | pytest, Hypothesis (property tests), Playwright + axe browser tests, ruff, mypy `--strict`, pre-commit |
+| Observability | structlog (JSON logs), Prometheus metrics, Grafana + Loki (opt-in profile) |
 | Delivery | Docker (multi-stage, non-root), GitHub Actions CI, health-gated auto-deploy |
 
 Decisions and their trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr/).
@@ -111,7 +121,7 @@ Decisions and their trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr/).
 - **Test-first money math.** Example-based tests with hand-computed values plus Hypothesis property
   tests for invariants. Coverage gates: 85% overall, 95% for `domain/` and the KSeF adapter. The
   planned pyramid goes beyond unit tests: contract tests on recorded KSeF responses, golden XML/PDF
-  tests, browser end-to-end tests and performance budgets
+  tests, browser end-to-end tests with axe accessibility checks and performance budgets
   ([`docs/08-testing-strategy.md`](docs/08-testing-strategy.md)).
 - **Strict static analysis.** `ruff` with a broad rule set and `mypy --strict` on all source.
 - **CI on every pull request.** Lint, types, tests with coverage, Docker build with a smoke test,
@@ -133,7 +143,7 @@ Decisions and their trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr/).
 
 ## Getting started
 
-Prerequisites: Docker, and [uv](https://docs.astral.sh/uv/) for development.
+Prerequisites: Docker, and [uv](https://docs.astral.sh/uv/) for development (browser tests also need `uv run playwright install chromium`).
 
 ```bash
 # Development
@@ -162,9 +172,11 @@ backups live outside git and are ignored.
 ## Safety notes
 
 - Tax figures are **estimates for your own control**, not tax advice. All rules and rates are
-  configuration tagged `verified` or `unverified` in `docs/03-calculations.md` (created in Phase 2).
+  configuration tagged `verified` or `unverified` in `docs/03-calculations.md`.
 - Sending to the production KSeF is legally binding and irreversible, so it is the last step of the
-  roadmap and always needs an explicit opt-in.
+  roadmap and always needs an explicit opt-in. Today the app only reads cost invoices from KSeF.
+- Security posture: [`docs/12-security.md`](docs/12-security.md). Publishing checklist:
+  [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## License
 

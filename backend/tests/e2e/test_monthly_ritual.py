@@ -11,6 +11,15 @@ pytestmark = pytest.mark.e2e
 
 def test_issue_complete_and_book_the_month(page: Page, server: str) -> None:
     today = datetime.now().astimezone().date()
+    seen: list[str] = []
+    page.on(
+        "response",
+        lambda r: (
+            seen.append(f"{r.status} {r.url} {r.headers.get('hx-trigger', '')}")
+            if "/partials/month" in r.url
+            else None
+        ),
+    )
     page.goto(f"{server}/invoices/new")
     page.get_by_role("button", name="Dalej").click()
     page.locator("[name=name_0]").fill("Rozwój oprogramowania")
@@ -22,8 +31,15 @@ def test_issue_complete_and_book_the_month(page: Page, server: str) -> None:
 
     page.goto(f"{server}/month")
     page.get_by_role("button", name="Oznacz jako kompletny").click()
+    expect(page.get_by_role("button", name="Otwórz ponownie")).to_be_visible()
+    page.wait_for_load_state("networkidle")
     page.get_by_role("button", name="Zaksięguj miesiąc").click()
-    expect(page.locator("#month-content").get_by_text("Zaksięgowano (rewizja 1)")).to_be_visible()
+    try:
+        expect(
+            page.locator("#month-content").get_by_text("Zaksięgowano (rewizja 1)")
+        ).to_be_visible()
+    except AssertionError as error:
+        raise AssertionError(f"month requests: {seen}") from error
     for obligation in ("ZUS", "Ryczałt", "VAT-7"):
         expect(page.get_by_text(obligation).first).to_be_visible()
 
