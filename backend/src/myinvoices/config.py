@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,10 @@ class Settings(BaseSettings):
         default="fake",
         description="KSeF backend: fake (default), test, demo or prod. Real ones need opt-in.",
     )
+    ksef_token: SecretStr | None = Field(
+        default=None, description="KSeF token; only ever in the local .env, never logged"
+    )
+    ksef_nip: str | None = Field(default=None, description="NIP used as the KSeF context")
     ksef_sync_on_start: bool = Field(
         default=True, description="Fetch purchase invoices from KSeF once when the app starts"
     )

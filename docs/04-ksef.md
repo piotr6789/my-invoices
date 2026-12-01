@@ -4,7 +4,7 @@ Confidence tags: `verified` (read in the official documentation or the OpenAPI s
 owner's real sample files) and `unverified` (assumption). Sources: the official docs repository
 `CIRFMF/ksef-docs` (clone of 2026-12-01), the live OpenAPI spec of the TEST environment (API 2.10.1,
 `https://api-test.ksef.mf.gov.pl/docs/v2/openapi.json`) and the official FA(3) schema from `crd.gov.pl`.
-**Nothing in this project has called a real KSeF environment yet** (the owner's rule, see CLAUDE.md).
+The app itself still defaults to the fake client. One **read-only** live check against PROD was done on 2026-12-01 with the owner's go-ahead (token authentication and purchase-invoice download; nothing was sent): 8 invoices downloaded, all valid against the FA(3) schema, all parsed and byte-identical to the owner's samples.
 
 ## Environments (`verified`)
 | Env | API host | Docs | Formats | QR host |
@@ -15,7 +15,7 @@ owner's real sample files) and `unverified` (assumption). Sources: the official 
 
 TEST data is shared between integrators (self-signed certificates are allowed there): never send real
 data to TEST or DEMO. Rate limits on TEST are ten times the production ones. The API path prefix is taken
-from the OpenAPI server list (`unverified` until the first allowed call).
+from the OpenAPI server list (`verified` by the live read-only check: `/v2`). PROD does not yet know `GET /auth/rev2/{ref}` (404): the client falls back to `GET /auth/{ref}`.
 
 ## Authentication (`verified`)
 Two methods give an `accessToken` (JWT, minutes) and a `refreshToken` (up to 7 days):
