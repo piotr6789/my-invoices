@@ -123,3 +123,18 @@ def test_dark_is_the_default_theme_regardless_of_the_os_preference(client: TestC
     html = client.get("/").text
     assert '<html lang="pl" data-theme="dark">' in html
     assert "prefers-color-scheme" not in html
+
+
+def test_brand_icon_is_dedicated_and_favicon_is_served(client: TestClient) -> None:
+    html = client.get("/").text
+    assert html.count('class="brand-mark"') == 2  # sidebar + mobile top bar
+    assert 'rel="icon" href="/static/favicon.svg"' in html
+    favicon = client.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert "svg" in favicon.headers["content-type"]
+
+
+def test_invoice_totals_use_a_two_column_grid_so_amounts_align(client: TestClient) -> None:
+    css = (STATIC_ROOT / "css" / "screens.css").read_text(encoding="utf-8")
+    assert "grid-template-columns: max-content max-content" in css
+    assert ".totals-row { display: contents; }" in css

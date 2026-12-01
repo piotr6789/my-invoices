@@ -55,10 +55,11 @@
   .line--head { display: none; }
   .line .input:first-child { grid-column: 1 / -1; }
 }
-.totals { display: grid; gap: var(--space-2); justify-items: end; margin-top: var(--space-4); }
-.totals-row { display: flex; gap: var(--space-5); justify-content: space-between; min-width: 16rem;
-  color: var(--text-muted); }
-.totals-row--grand { color: var(--text); font-size: var(--text-lg); font-weight: 800; }
+.totals { display: grid; grid-template-columns: max-content max-content; justify-content: end;
+  column-gap: var(--space-6); row-gap: var(--space-2); margin-top: var(--space-4); color: var(--text-muted); }
+.totals-row { display: contents; }
+.totals-row > span:last-child { text-align: right; }
+.totals-row--grand > span { color: var(--text); font-size: var(--text-lg); font-weight: 800; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn--ghost { background: transparent; }
