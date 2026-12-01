@@ -9,6 +9,7 @@ from myinvoices.domain.invoice import Invoice, InvoiceLine
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.numbering import InvoiceNumber
 from myinvoices.domain.period import Period
+from myinvoices.domain.seller import SellerProfile
 from myinvoices.domain.vat import VAT_23
 
 
@@ -45,4 +46,18 @@ def cost_invoice(
         date(period.year, period.month, day),
         pln(net),
         pln(vat),
+    )
+
+
+def seller() -> SellerProfile:
+    control = Nip.checksum_digit("123456321")
+    assert control is not None
+    return SellerProfile(
+        "Jan Przykładowy",
+        Nip(f"123456321{control}"),
+        "ul. Przykładowa 1, 00-000 Miasto",
+        "",
+        "Bank Demo S.A.",
+        "",
+        " ".join(["00"] + ["0000"] * 6),
     )

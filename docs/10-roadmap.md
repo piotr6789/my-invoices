@@ -84,7 +84,7 @@ owner's explicit go-ahead for that step. Details in `docs/04-ksef.md`.
 - [ ] `KsefClient` interface with `FakeKsefClient` as the default; config for FAKE / TEST / DEMO / PROD,
       real environments gated behind explicit opt-in + UI banner
 - [ ] Authentication (token or certificate ❓), secure local secret storage, token refresh
-- [ ] FA(3) XML builder from the domain invoice + **XSD validation** before sending (the XSD, its offline validator, KSeF technical rules and the KSeF number check are done)
+- [x] FA(3) XML builder from the domain invoice + **XSD validation** before sending (XSD vendored, offline validator, KSeF technical rules, KSeF number check; builder matches the inFakt structure; exempt rate refused explicitly)
 - [ ] Send: online session (encryption per KSeF 2.0 spec), status polling, UPO download,
       KSeF number stored on the invoice; retries and idempotency; clear error mapping to the UI
 - [ ] Invoice states: draft → issued → sending → accepted / rejected (with reason)

@@ -83,3 +83,91 @@ def sales_invoice_xml(
         "</Fa></Faktura>"
     )
     return xml.encode("utf-8")
+
+
+# ---- purchase invoices: the variations seen in real KSeF data (all values invented) -------------
+
+
+def purchase_invoice_xml(
+    *,
+    prefix: str = "",
+    currency: str = "PLN",
+    sale: str | None = "2026-12-05",
+    period: tuple[str, str] | None = None,
+    groups: tuple[tuple[str, str | None, str, str | None], ...] = (
+        ("P_13_1", "P_14_1", "100.00", "23.00"),
+    ),
+    gross: str = "123.00",
+    lines: str | None = None,
+    exempt_note: bool = False,
+    settlement: str = "",
+    payment: str | None = None,
+    kind: str = "VAT",
+    number: str = "FV/2026/0001",
+    issue_date: str = "2026-12-05",
+    seller_name: str = "Dostawca Demo S.A.",
+    seller: str = OTHER_NIP,
+    buyer: str = SELLER_NIP,
+) -> bytes:
+    """A purchase invoice shaped like real FA(3) documents; ``prefix`` is ``""`` or ``"tns:"``."""
+
+    def t(tag: str) -> str:
+        return f"{prefix}{tag}"
+
+    declarations = f'xmlns="{NS}"' + (f' xmlns:tns="{NS}"' if prefix else "")
+    totals = "".join(
+        f"<{t(net)}>{net_value}</{t(net)}>"
+        + (f"<{t(vat)}>{vat_value}</{t(vat)}>" if vat and vat_value else "")
+        for net, vat, net_value, vat_value in groups
+    )
+    annotations = (
+        f"<{t('Adnotacje')}><{t('P_16')}>2</{t('P_16')}><{t('P_17')}>2</{t('P_17')}>"
+        f"<{t('P_18')}>2</{t('P_18')}><{t('P_18A')}>2</{t('P_18A')}><{t('Zwolnienie')}>"
+        + (
+            f"<{t('P_19')}>1</{t('P_19')}><{t('P_19A')}>Zwolnienie demo</{t('P_19A')}>"
+            if exempt_note
+            else f"<{t('P_19N')}>1</{t('P_19N')}>"
+        )
+        + f"</{t('Zwolnienie')}><{t('NoweSrodkiTransportu')}><{t('P_22N')}>1</{t('P_22N')}>"
+        f"</{t('NoweSrodkiTransportu')}><{t('P_23')}>2</{t('P_23')}><{t('PMarzy')}>"
+        f"<{t('P_PMarzyN')}>1</{t('P_PMarzyN')}></{t('PMarzy')}></{t('Adnotacje')}>"
+    )
+    default_lines = (
+        f"<{t('FaWiersz')}><{t('NrWierszaFa')}>1</{t('NrWierszaFa')}><{t('P_7')}>Usługa demo"
+        f"</{t('P_7')}><{t('P_8A')}>szt.</{t('P_8A')}><{t('P_8B')}>1</{t('P_8B')}>"
+        f"<{t('P_9A')}>100.00</{t('P_9A')}><{t('P_11')}>100.00</{t('P_11')}>"
+        f"<{t('P_12')}>23</{t('P_12')}></{t('FaWiersz')}>"
+    )
+    sale_part = (
+        f"<{t('OkresFa')}><{t('P_6_Od')}>{period[0]}</{t('P_6_Od')}><{t('P_6_Do')}>{period[1]}"
+        f"</{t('P_6_Do')}></{t('OkresFa')}>"
+        if period
+        else (f"<{t('P_6')}>{sale}</{t('P_6')}>" if sale else "")
+    )
+    default_payment = (
+        f"<{t('Platnosc')}><{t('TerminPlatnosci')}><{t('Termin')}>2027-01-05</{t('Termin')}>"
+        f"</{t('TerminPlatnosci')}><{t('FormaPlatnosci')}>6</{t('FormaPlatnosci')}>"
+        f"<{t('RachunekBankowy')}><{t('NrRB')}>{'0' * 26}</{t('NrRB')}></{t('RachunekBankowy')}>"
+        f"</{t('Platnosc')}>"
+    )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f"<Faktura {declarations}>"
+        f'<{t("Naglowek")}><{t("KodFormularza")} kodSystemowy="FA (3)" wersjaSchemy="1-0E">FA'
+        f"</{t('KodFormularza')}><{t('WariantFormularza')}>3</{t('WariantFormularza')}>"
+        f"<{t('DataWytworzeniaFa')}>2026-12-05T10:00:00Z</{t('DataWytworzeniaFa')}></{t('Naglowek')}>"
+        f"<{t('Podmiot1')}><{t('DaneIdentyfikacyjne')}><{t('NIP')}>{seller}</{t('NIP')}>"
+        f"<{t('Nazwa')}>{seller_name}</{t('Nazwa')}></{t('DaneIdentyfikacyjne')}><{t('Adres')}>"
+        f"<{t('KodKraju')}>PL</{t('KodKraju')}><{t('AdresL1')}>ul. Dostawcy 5, 00-003 Miasto"
+        f"</{t('AdresL1')}></{t('Adres')}></{t('Podmiot1')}>"
+        f"<{t('Podmiot2')}><{t('DaneIdentyfikacyjne')}><{t('NIP')}>{buyer}</{t('NIP')}>"
+        f"<{t('Nazwa')}>Jan Przykładowy</{t('Nazwa')}></{t('DaneIdentyfikacyjne')}><{t('Adres')}>"
+        f"<{t('KodKraju')}>PL</{t('KodKraju')}><{t('AdresL1')}>ul. Przykładowa 1</{t('AdresL1')}>"
+        f"</{t('Adres')}><{t('JST')}>2</{t('JST')}><{t('GV')}>2</{t('GV')}></{t('Podmiot2')}>"
+        f"<{t('Fa')}><{t('KodWaluty')}>{currency}</{t('KodWaluty')}><{t('P_1')}>{issue_date}</{t('P_1')}>"
+        f"<{t('P_2')}>{number}</{t('P_2')}>{sale_part}{totals}<{t('P_15')}>{gross}</{t('P_15')}>"
+        f"{annotations}<{t('RodzajFaktury')}>{kind}</{t('RodzajFaktury')}>"
+        f"{lines if lines is not None else default_lines}{settlement}"
+        f"{payment if payment is not None else default_payment}</{t('Fa')}></Faktura>"
+    )
+    return xml.encode("utf-8")
