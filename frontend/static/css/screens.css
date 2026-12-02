@@ -134,3 +134,7 @@
   text-transform: uppercase; letter-spacing: 0.04em; }
 .tabbar .nav-link { min-width: 0; flex: 1; padding-inline: var(--space-1); }
 .party .account { font-size: var(--text-xs); }
+
+.card--warn { border-color: var(--warn); background: var(--warn-soft); }
+.switch { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.switch input { accent-color: var(--primary); }

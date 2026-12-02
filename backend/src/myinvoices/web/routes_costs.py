@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse
 
 from myinvoices.db.repositories import CostRepository, SyncRepository
+from myinvoices.services.cost_deduction import CostDeductionService
+from myinvoices.services.errors import ServiceError
 from myinvoices.services.ksef_sync import SyncCoordinator, SyncResult
 from myinvoices.web.deps import DbSession
 from myinvoices.web.render import render
@@ -39,7 +41,9 @@ def _sync_context(request: Request, session: DbSession) -> dict[str, Any]:
 
 
 def _table_context(session: DbSession, kind: str) -> dict[str, Any]:
-    return {"items": CostRepository(session).all(only_open=kind == "open")}
+    items = CostRepository(session).all(only_open=kind == "open")
+    percents = CostDeductionService(session).percents(items)
+    return {"items": items, "percents": percents, "kind": kind}
 
 
 @router.get("/costs", response_class=HTMLResponse)
@@ -72,11 +76,15 @@ def _message(result: SyncResult | None) -> str:
         return "Synchronizacja z KSeF już trwa"
     if not result.ok:
         return result.problems[0]
+    unreadable = (
+        f"Nie udało się sparsować faktur z KSeF: {len(result.problems)} (szczegóły na liście)"
+        if result.problems
+        else ""
+    )
     if result.new == 0:
-        return "Brak nowych faktur w KSeF"
+        return unreadable or "Brak nowych faktur w KSeF"
     word = "nową fakturę" if result.new == 1 else "nowych faktur"
-    suffix = f", {len(result.problems)} do sprawdzenia" if result.problems else ""
-    return f"Pobrano {result.new} {word} z KSeF{suffix}"
+    return f"Pobrano {result.new} {word} z KSeF" + (f". {unreadable}" if unreadable else "")
 
 
 @router.post("/partials/costs/fetch", response_class=HTMLResponse)
@@ -97,3 +105,47 @@ def costs_fetch(request: Request, session: DbSession) -> HTMLResponse:
     )
     response.headers["HX-Trigger"] = json.dumps({"toast": message})
     return response
+
+
+def _toggle_response(request: Request, session: DbSession, kind: str, message: str) -> HTMLResponse:
+    response = render(request, "partials/costs_table.html", **_table_context(session, kind))
+    response.headers["HX-Trigger"] = json.dumps({"toast": message})
+    return response
+
+
+@router.post("/partials/costs/include", response_class=HTMLResponse)
+def costs_include(
+    request: Request,
+    session: DbSession,
+    ksef_number: Annotated[str, Form()],
+    included: Annotated[str, Form()] = "",
+    kind: Annotated[str, Form(pattern="^(all|open)$")] = "all",
+) -> HTMLResponse:
+    """The "Settle" switch: take one invoice out of (or back into) the tax calculation."""
+    on = included == "on"
+    try:
+        CostDeductionService(session).set_included(ksef_number, on)
+    except ServiceError as error:
+        return _toggle_response(request, session, kind, str(error))
+    return _toggle_response(
+        request,
+        session,
+        kind,
+        "Faktura będzie rozliczana" if on else "Faktura nie będzie rozliczana w podatku",
+    )
+
+
+@router.post("/partials/costs/exclude-seller", response_class=HTMLResponse)
+def costs_exclude_seller(
+    request: Request,
+    session: DbSession,
+    ksef_number: Annotated[str, Form()],
+    kind: Annotated[str, Form(pattern="^(all|open)$")] = "all",
+) -> HTMLResponse:
+    try:
+        CostDeductionService(session).exclude_seller(ksef_number)
+    except ServiceError as error:
+        return _toggle_response(request, session, kind, str(error))
+    return _toggle_response(
+        request, session, kind, "Faktury tego sprzedawcy nie będą rozliczane (zasada zapisana)"
+    )
