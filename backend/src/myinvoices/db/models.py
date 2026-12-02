@@ -96,6 +96,8 @@ class InvoiceLineRow(Base):
     unit_net: Mapped[Decimal] = mapped_column(DecimalText(40))
     vat_label: Mapped[str] = mapped_column(String(10))
     vat_percent: Mapped[Decimal] = mapped_column(DecimalText(10))
+    # Lump-sum income tax rate of the line in percent; NULL = the rate from the tax rules.
+    income_tax_rate: Mapped[Decimal | None] = mapped_column(DecimalText(10), nullable=True)
 
     invoice: Mapped[InvoiceRow] = relationship(back_populates="lines")
 

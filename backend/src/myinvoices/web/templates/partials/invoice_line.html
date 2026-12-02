@@ -1,8 +1,9 @@
-{# One editor row. Expects `n` (index), `row` (LineRow of typed text) and `vat_options`. #}
+{# One editor row. Expects `n` (index), `row` (LineRow of typed text), `vat_options` and `rate_options`. #}
 <div class="line">
   <input class="input" name="name_{{ n }}" value="{{ row.name }}" aria-label="Nazwa pozycji" placeholder="Nazwa pozycji">
   <input class="input input--num" name="qty_{{ n }}" value="{{ row.quantity }}" inputmode="decimal" aria-label="Ilość">
   <input class="input" name="unit_{{ n }}" value="{{ row.unit }}" aria-label="Jednostka" placeholder="szt.">
   <input class="input input--num" name="price_{{ n }}" value="{{ row.price }}" inputmode="decimal" aria-label="Cena netto">
   <select class="input" name="vat_{{ n }}" aria-label="Stawka VAT">{% for v in vat_options %}<option{% if v == row.vat %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select class="input" name="rate_{{ n }}" aria-label="Stawka ryczałtu"><option value="">domyślna</option>{% for r in rate_options %}<option value="{{ r }}"{% if r == row.rate %} selected{% endif %}>{{ r|replace('.', ',') }}%</option>{% endfor %}</select>
 </div>

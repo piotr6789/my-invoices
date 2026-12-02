@@ -315,3 +315,33 @@ def test_new_line_partial_uses_the_requested_index(client: TestClient) -> None:
 def test_database_unavailable_returns_503(client: TestClient) -> None:
     client.app.state.session_factory = None  # type: ignore[attr-defined]
     assert client.get("/invoices").status_code == 503
+
+
+def test_line_income_tax_rate_is_saved_shown_and_copied_to_next_month(client: TestClient) -> None:
+    add_contractor(client)
+    data = invoice_form(1, issue_date="2026-11-30")
+    data["rate_0"] = "8.5"
+    client.post("/invoices", data=data)
+    page = client.get("/invoices/1").text
+    assert '<option value="8.5" selected>8,5%</option>' in page
+    # the second line keeps the default: no statutory rate is selected there
+    second = page.split('name="rate_1"')[1].split("</select>")[0]
+    assert " selected" not in second
+    copied = client.get("/invoices/new?contractor=1").text
+    assert '<option value="8.5" selected>8,5%</option>' in copied
+
+
+def test_unknown_income_tax_rate_is_rejected(client: TestClient) -> None:
+    add_contractor(client)
+    data = invoice_form(1)
+    data["rate_0"] = "11"
+    response = client.post("/invoices", data=data)
+    assert response.status_code == 400
+    assert "nieznana stawka ryczałtu" in response.text
+
+
+def test_new_line_partial_offers_the_statutory_income_tax_rates(client: TestClient) -> None:
+    html = client.get("/partials/invoice-line?n=2").text
+    assert 'name="rate_2"' in html
+    assert ">12%</option>" in html
+    assert ">12,5%</option>" in html

@@ -40,6 +40,7 @@ class LineInput:
     unit: str
     unit_net: Decimal
     vat_label: str
+    income_tax_rate: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +69,14 @@ class InvoicingService:
         if latest is not None:
             source = latest.invoice
             lines = tuple(
-                LineInput(ln.name, ln.quantity, ln.unit, ln.unit_net.amount, ln.vat_rate.label)
+                LineInput(
+                    ln.name,
+                    ln.quantity,
+                    ln.unit,
+                    ln.unit_net.amount,
+                    ln.vat_rate.label,
+                    ln.income_tax_rate,
+                )
                 for ln in source.lines
             )
             term = source.payment_term_days
@@ -95,6 +103,7 @@ class InvoicingService:
                         line.unit,
                         Money(line.unit_net, Currency.PLN),
                         VAT_RATES.get(line.vat_label, VAT_23),
+                        line.income_tax_rate,
                     )
                 )
             except ValueError as error:

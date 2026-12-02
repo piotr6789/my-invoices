@@ -203,6 +203,7 @@ class TemplateLine:
     unit_net: Money
     vat_rate: VatRate
     default_quantity: Decimal
+    income_tax_rate: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,7 +224,9 @@ class InvoiceTemplate:
         return cls(
             invoice.contractor,
             tuple(
-                TemplateLine(ln.name, ln.unit, ln.unit_net, ln.vat_rate, ln.quantity)
+                TemplateLine(
+                    ln.name, ln.unit, ln.unit_net, ln.vat_rate, ln.quantity, ln.income_tax_rate
+                )
                 for ln in invoice.lines
             ),
             invoice.payment_term_days,
@@ -245,7 +248,12 @@ class InvoiceTemplate:
             raise ValueError(f"no such template lines: {sorted(unknown)}")
         lines = tuple(
             InvoiceLine(
-                ln.name, overrides.get(i, ln.default_quantity), ln.unit, ln.unit_net, ln.vat_rate
+                ln.name,
+                overrides.get(i, ln.default_quantity),
+                ln.unit,
+                ln.unit_net,
+                ln.vat_rate,
+                ln.income_tax_rate,
             )
             for i, ln in enumerate(self.lines)
         )

@@ -180,6 +180,7 @@ def _line_from_row(row: InvoiceLineRow) -> InvoiceLine:
         row.unit,
         Money(row.unit_net, Currency.PLN),
         VatRate(row.vat_label, row.vat_percent),
+        row.income_tax_rate,
     )
 
 
@@ -255,6 +256,7 @@ def _apply(row: InvoiceRow, invoice: Invoice) -> None:
             unit_net=ln.unit_net.amount,
             vat_label=ln.vat_rate.label,
             vat_percent=ln.vat_rate.percent,
+            income_tax_rate=ln.income_tax_rate,
         )
         for i, ln in enumerate(invoice.lines)
     ]

@@ -19,6 +19,7 @@ from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.settings import SettingsService
 from myinvoices.web.deps import DbSession, Today
 from myinvoices.web.forms import (
+    INCOME_TAX_RATES,
     LineRow,
     ParsedInvoiceForm,
     format_price,
@@ -147,6 +148,7 @@ def _editor(
         contractor=selected,
         totals=totals_from_rows(form.rows),
         vat_options=list(VAT_RATES),
+        rate_options=INCOME_TAX_RATES,
         seller_missing=settings.seller() is None,
     )
 
@@ -170,7 +172,14 @@ def _input_from_record(record: InvoiceRecord) -> InvoiceInput:
         invoice.sale_date,
         invoice.payment_term_days,
         tuple(
-            LineInput(ln.name, ln.quantity, ln.unit, ln.unit_net.amount, ln.vat_rate.label)
+            LineInput(
+                ln.name,
+                ln.quantity,
+                ln.unit,
+                ln.unit_net.amount,
+                ln.vat_rate.label,
+                ln.income_tax_rate,
+            )
             for ln in invoice.lines
         ),
     )
@@ -372,4 +381,5 @@ def invoice_line(request: Request, n: Annotated[int, Query(ge=0, le=49)]) -> HTM
         n=n,
         row=LineRow(price=format_price(Decimal(0))),
         vat_options=list(VAT_RATES),
+        rate_options=INCOME_TAX_RATES,
     )
