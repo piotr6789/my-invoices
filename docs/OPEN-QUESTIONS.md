@@ -15,7 +15,7 @@ Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
 
 ## Still open
 
-- **Where should monitoring alerts be delivered?** Alerts only show in Prometheus and Grafana now. E-mail needs an SMTP account, a phone push needs a service such as ntfy; tell me if you want one wired up.
+- **Where should monitoring alerts be delivered?** Alerts only show in the hub's Prometheus and Grafana now. E-mail needs an SMTP account, a phone push needs a service such as ntfy; tell me if you want one wired up.
 
 - **Partial VAT deduction on costs** (raised by the sample cost invoices): some purchases may not allow
   100% input-VAT deduction (for example vehicle-related costs are often 50%, some invoices are exempt).
@@ -53,7 +53,7 @@ Answer inline (or in chat); Claude moves resolved items to `PROGRESS.md` / ADRs.
 - **Dark mode** (cheap thanks to tokens; included by default).
 - **Anomaly hints**: cost invoice with unusual VAT, duplicate numbers, month with no invoice.
 - **Backup to an encrypted archive** with one-click restore.
-- **Monitoring** (proposal, mirrors my-portfolio): Prometheus + Grafana + Loki in a compose profile,
+- **Monitoring** (proposal, mirrors my-portfolio; now a separate hub repository, see `docs/11-monitoring.md`): Prometheus + Grafana + Loki,
   structured logs, health/ready probes, web vitals, Lighthouse budgets. All free, all local.
 
 ## Risks I want you to be aware of

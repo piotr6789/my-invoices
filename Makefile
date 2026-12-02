@@ -9,7 +9,7 @@ export MYINVOICES_GID ?= $(shell id -g)
 PYTHON3 ?= python3
 
 .PHONY: privacy-check help install lint format typecheck test test-quick coverage-domain check run \
-        docker-build docker-up docker-down monitoring-up deploy hooks
+        docker-build docker-up docker-down deploy hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -53,10 +53,7 @@ docker-up: ## Start the app in Docker (http://localhost:8000)
 	$(COMPOSE) up -d --build --wait
 
 docker-down: ## Stop the stack
-	$(COMPOSE) --profile monitoring down
-
-monitoring-up: ## Start the app plus Prometheus (9090) and Grafana (3000)
-	$(COMPOSE) --profile monitoring up -d --build --wait
+	$(COMPOSE) down
 
 deploy: ## Health-gated deploy with rollback (needs INVOICES_HOME; same script CI uses)
 	python3 scripts/deploy.py

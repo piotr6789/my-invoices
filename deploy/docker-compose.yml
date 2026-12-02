@@ -27,62 +27,20 @@ services:
       MYINVOICES_LOG_LEVEL: ${MYINVOICES_LOG_LEVEL:-INFO}
       MYINVOICES_DEMO_MODE: ${MYINVOICES_DEMO_MODE:-false}
       MYINVOICES_KSEF_ENV: ${MYINVOICES_KSEF_ENV:-fake}
+    # Monitoring is done by the central hub (github.com/piotr6789/my-monitoring): its Prometheus
+    # scrapes /metrics over the shared `monitoring` network under the alias below, and its Alloy
+    # ships this container's logs because of the labels. The alias and the `app` label follow the
+    # Compose project name, so the dev project (myinvoices-dev) never shadows production.
+    labels:
+      monitoring.logs: "true"
+      monitoring.app: ${COMPOSE_PROJECT_NAME:-myinvoices}
+    networks:
+      default:
+      monitoring:
+        aliases: ["${COMPOSE_PROJECT_NAME:-myinvoices}-app"]
 
-  # ---- optional monitoring: docker compose --profile monitoring up -d (see docs/11-monitoring.md)
-  prometheus:
-    profiles: ["monitoring"]
-    image: prom/prometheus:v3.16.0
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/rules:/etc/prometheus/rules:ro
-      - prometheus-data:/prometheus
-    depends_on:
-      app:
-        condition: service_healthy
-
-  grafana:
-    profiles: ["monitoring"]
-    image: grafana/grafana:11.3.0
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana-data:/var/lib/grafana
-    depends_on:
-      - prometheus
-      - loki
-
-  loki:
-    profiles: ["monitoring"]
-    image: grafana/loki:3.3.2
-    restart: unless-stopped
-    command: ["-config.file=/etc/loki/loki.yml"]
-    volumes:
-      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
-      - loki-data:/loki
-
-  alloy:
-    profiles: ["monitoring"]
-    image: grafana/alloy:v1.5.1
-    restart: unless-stopped
-    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
-    volumes:
-      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - alloy-data:/var/lib/alloy/data
-    depends_on:
-      - loki
-
-volumes:
-  loki-data:
-  alloy-data:
-  prometheus-data:
-  grafana-data:
+networks:
+  # Same fixed name in every project that is monitored: whichever starts first creates it, so the
+  # app deploys with or without the hub installed.
+  monitoring:
+    name: monitoring
