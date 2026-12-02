@@ -26,7 +26,7 @@ PeriodParam = Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")]
 MONTH_SHORT = tuple(name[:3] for name in MONTH_NAMES_PL)
 
 
-def _split(window: list[MonthFigures]) -> tuple[list[Decimal], list[int], list[str]]:
+def payout_split(window: list[MonthFigures]) -> tuple[list[Decimal], list[int], list[str]]:
     totals = totals_of(window)
     parts = [
         ("Na rękę", totals.profit, 1),
@@ -68,7 +68,7 @@ def _context(
         selected = Period(year, selected.month)
     selected_figures = report.months[selected.month - 1]
     window = report.months if view == "year" else [selected_figures]
-    values, tones, labels = _split(window)
+    values, tones, labels = payout_split(window)
     contractors = report.contractors if view == "year" else service.contractors([selected])
     totals: Totals = report.totals if view == "year" else totals_of(window)
     return {

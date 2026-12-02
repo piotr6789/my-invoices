@@ -1,18 +1,19 @@
 """HTML pages and htmx partials. Thin: they pick a template and pass presentation data.
 
-Phase 1 serves synthetic prototype data (``prototype_data``); the routes keep their shape when the
-real services replace it.
+The dashboard reads real data through ``DashboardService``; the design gallery still shows
+synthetic sample data.
 """
 
-import asyncio
-from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
-from myinvoices.web import prototype_data as proto
+from myinvoices.domain.period import Period
+from myinvoices.services.dashboard import DEFAULT_PERIOD, DashboardService
+from myinvoices.services.dashboard import PERIODS as DASHBOARD_PERIODS
 from myinvoices.web.charts import area_chart, area_series, bar_chart, donut
+from myinvoices.web.deps import DbSession, Now, Today
 from myinvoices.web.design_gallery import (
     BARS,
     DONUT_LABELS,
@@ -25,6 +26,7 @@ from myinvoices.web.design_gallery import (
     sample_value_series,
 )
 from myinvoices.web.render import render
+from myinvoices.web.routes_reports import MONTH_SHORT, payout_split
 
 router = APIRouter(include_in_schema=False)
 
@@ -36,50 +38,55 @@ def _render(request: Request, template: str, **context: Any) -> HTMLResponse:
     return render(request, template, sample_data=True, **context)
 
 
-async def _latency(request: Request) -> None:
-    """Prototype only: simulated server latency so the loaders can be judged."""
-    await asyncio.sleep(request.app.state.settings.demo_latency_ms / 1000)
-
-
-def _split_geometry(split: list[proto.SplitPart]) -> tuple[object, list[str]]:
-    values = [max(part.value.amount, Decimal(0)) for part in split]
-    tones = [part.tone for part in split]
-    return donut(values, tones=tones), [part.label for part in split]
-
-
 # ---- Dashboard ---------------------------------------------------------------------------------
 
 
-def _dashboard_context(period: str) -> dict[str, Any]:
-    view = proto.build_dashboard(period)
-    geo, labels = _split_geometry(view.split)
+def _dashboard_context(session: DbSession, now: Now, today: Today, period: str) -> dict[str, Any]:
+    view = DashboardService(session, lambda: now).view(period, today)
+    values, tones, labels = payout_split(view.months)
     return {
         "view": view,
-        "periods": proto.DASHBOARD_PERIODS,
-        "donut_geo": geo,
+        "periods": DASHBOARD_PERIODS,
+        "donut_geo": donut(values, tones=tones),
         "donut_labels": labels,
-        "bars": bar_chart(view.revenue_series, width=480, height=240),
-        "bar_labels": view.month_labels,
+        "bars": bar_chart([m.revenue.amount for m in view.months], width=480, height=240),
+        "bar_labels": [MONTH_SHORT[m.period.month - 1] for m in view.months],
+        "current_bar": next(
+            (i for i, m in enumerate(view.months) if m.period == Period.of(today)), None
+        ),
     }
 
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, period: PeriodQuery = proto.DEFAULT_PERIOD) -> HTMLResponse:
-    return _render(
+def dashboard(
+    request: Request,
+    session: DbSession,
+    now: Now,
+    today: Today,
+    period: PeriodQuery = DEFAULT_PERIOD,
+) -> HTMLResponse:
+    return render(
         request,
         "pages/dashboard.html",
         active="dashboard",
         page_title="Pulpit",
-        **_dashboard_context(period),
+        **_dashboard_context(session, now, today, period),
     )
 
 
 @router.get("/partials/dashboard", response_class=HTMLResponse)
-async def dashboard_partial(
-    request: Request, period: PeriodQuery = proto.DEFAULT_PERIOD
+def dashboard_partial(
+    request: Request,
+    session: DbSession,
+    now: Now,
+    today: Today,
+    period: PeriodQuery = DEFAULT_PERIOD,
 ) -> HTMLResponse:
-    await _latency(request)
-    return _render(request, "partials/dashboard_content.html", **_dashboard_context(period))
+    return render(
+        request,
+        "partials/dashboard_content.html",
+        **_dashboard_context(session, now, today, period),
+    )
 
 
 # ---- Design gallery ----------------------------------------------------------------------
