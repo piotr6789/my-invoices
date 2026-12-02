@@ -47,6 +47,7 @@ Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values
 | ZUS | A fixed monthly amount from configuration (sample 2 400 zł; health contribution folded in) | unverified |
 | Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend date moves to Monday. Public holidays are not modelled | unverified |
 | Payee accounts | Configuration only (never in code or the repo) | design |
+| Health contribution bracket tracker (`health_bracket.py`) | Revenue of the year (net, by issue month) against the thresholds 60 000 / 300 000 zl; 2026 monthly health contribution I 498,35, II 830,58, III 1 495,04 (II and III quoted by the owner's accountant, I derived as 60% of the same base); crossing month projected from the average monthly revenue so far. Informational only: the annual settlement amount comes from eZUS | II and III confirmed by the accountant e-mail, I and the projection unverified |
 
 Open questions for the owner: the real ryczałt rate(s), the ZUS and health-contribution variant,
 whether the health contribution depends on revenue brackets, the meaning of "PPE", the correct

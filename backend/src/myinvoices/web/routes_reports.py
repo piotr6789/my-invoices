@@ -81,6 +81,7 @@ def _context(
         "next_key": f"{selected.next.year:04d}-{selected.next.month:02d}",
         "months": window,
         "report": report,
+        "threshold": service.threshold(report, today) if view == "year" else None,
         "totals": totals,
         "previous": report.previous if view == "year" else None,
         "revenue_change": _change(
