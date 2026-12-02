@@ -190,7 +190,6 @@ class InvoicingService:
 _TRANSLATIONS = {
     "line name is required": "podaj nazwę",
     "quantity must be positive": "ilość musi być większa od zera",
-    "unit net price must not be negative": "cena nie może być ujemna",
     "cannot issue an invoice without lines": "faktura nie ma pozycji",
 }
 

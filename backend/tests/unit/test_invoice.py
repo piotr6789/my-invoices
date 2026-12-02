@@ -134,7 +134,6 @@ def test_empty_invoice_has_zero_totals() -> None:
         ({"name": " "}, "name"),
         ({"qty": "0"}, "positive"),
         ({"qty": "-1"}, "positive"),
-        ({"price": "-1"}, "negative"),
     ],
 )
 def test_invalid_lines_are_rejected(kwargs: dict[str, str], message: str) -> None:
@@ -290,3 +289,12 @@ def test_cost_invoice_validation() -> None:
         cost(" ")
     with pytest.raises(ValueError, match="currency"):
         CostInvoice("A", "s", "n", date(2026, 11, 1), pln("1"), Money.of("1", Currency.EUR))
+
+
+def test_a_discount_line_with_a_negative_price_reduces_the_totals() -> None:
+    discount = line("1", "-239.00", name="Inne")
+    assert discount.net == pln("-239.00")
+    assert discount.vat == pln("-54.97")
+    totals = compute_totals((line("1", "1000.00"), discount), DEFAULT_VAT_METHOD)
+    assert totals.net == pln("761.00")
+    assert totals.vat == pln("175.03")

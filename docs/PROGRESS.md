@@ -72,3 +72,4 @@
 - Decisions of the owner (2026-12-02): costs are deducted like inFakt did; a telephone invoice booked by receipt date (inFakt does the same since the KSeF integration); May 2026 is not chased, one reference value is accepted; VAT surplus carry-over and annual health settlement automation are not implemented yet (never needed in 30 months, settlement comes from eZUS).
 - VAT surplus (owner decision 2026-12-02): when input VAT exceeds output VAT the month screen shows a warning (no carry-over, 0 to pay); the owner decides with the accountant when it ever happens.
 - Historical invoices: KSeF state `imported` marks invoices brought in from the previous system. They count in months and reports but cannot be sent to KSeF (guard in `KsefSendService`, no send button).
+- Invoice lines may have a negative unit price (discounts, as on the historical invoices); the live totals preview now includes them.
