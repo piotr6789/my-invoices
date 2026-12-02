@@ -23,7 +23,7 @@ a **light pastel blue**. Tokens live in `frontend/static/css/tokens.css` and are
 | `--gain` / `--loss` / `--warn` | green / red / amber | tinted | Results and notices, each with a soft background |
 | `--s1`..`--s6` | blue, mint, peach, light blue, periwinkle, grey | | Chart series, in order |
 
-Typography: **Plus Jakarta Sans** (variable, OFL), self-hosted. Scale 12/14/16/20/28/40.
+Typography: system font stack with **Inter** (variable, OFL, self-hosted) as the portable stand-in for Apple's San Francisco: macOS/iOS use the system font itself, other platforms get Inter. Scale 11.5/13/15/18/24/34 px.
 Spacing: 4px grid. Radius: 10 / 16 / 24 / pill.
 
 ## Motion
