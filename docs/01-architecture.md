@@ -29,7 +29,7 @@ backend/src/myinvoices/
   config.py  main.py
 backend/tests/     unit/ integration/ contract/ golden/ e2e/ perf/ fixtures/(anonymized)
 frontend/static/   css tokens + components, small JS, vendored htmx, fonts
-deploy/            Dockerfile, compose, monitoring/
+deploy/            Dockerfile, compose (joins the shared `monitoring` network)
 scripts/           deploy.sh/.ps1, privacy_check.py, seed_demo.py
 docs/              knowledge base + adr/
 data/              (git-ignored) database, tokens, real exports, backups

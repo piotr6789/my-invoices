@@ -25,8 +25,5 @@ updates:
     directory: /deploy
     schedule:
       interval: weekly
-    ignore:
-      # Grafana is an unused placeholder profile until roadmap Phase 7 (monitoring).
-      - dependency-name: grafana/grafana
     commit-message:
       prefix: "build(deps)"

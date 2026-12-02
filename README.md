@@ -57,7 +57,7 @@ is deliberately switched off** until the tax calculations are calibrated against
 | 4. KSeF integration | FA(3) XML, fake client, read-only fetch of cost invoices; send disabled | Done (read-only) |
 | 5. Month closing and booking | Close, book, re-book with diff, obligations with due dates and accounts | Done |
 | 6. Reports | Monthly and yearly summaries, CSV | Done |
-| 7. Monitoring | Prometheus, Grafana, Loki, Web Vitals, alert rules | Done |
+| 7. Monitoring | Metrics, Web Vitals and logs, monitored by the central hub [`my-monitoring`](https://github.com/piotr6789/my-monitoring) (Prometheus, Grafana, Loki, alert rules) | Done |
 | 8. Polish and hardening | CSP, backups, Playwright + axe tests, PDF and CSV exports | Done |
 | 9. Cutover and publication | inFakt comparison, history audit, publishing checklist; KSeF send gated | Prepared |
 | 10. Tax policy calibration | Rounding, deduction percentages, ZUS schedule, verified rules | Next |
@@ -111,7 +111,7 @@ More detail: [`docs/01-architecture.md`](docs/01-architecture.md), [`docs/00-vis
 | Web | FastAPI, Jinja2 + HTMX, plain-CSS design tokens (light and dark), server-rendered SVG charts |
 | Data | SQLAlchemy 2, Alembic, SQLite with daily verified backups |
 | Quality | pytest, Hypothesis (property tests), Playwright + axe browser tests, ruff, mypy `--strict`, pre-commit |
-| Observability | structlog (JSON logs), Prometheus metrics, Grafana + Loki (opt-in profile) |
+| Observability | structlog (JSON logs), Prometheus metrics, scraped by the shared monitoring hub (Grafana + Loki) |
 | Delivery | Docker (multi-stage, non-root), GitHub Actions CI, health-gated auto-deploy |
 
 Decisions and their trade-offs are recorded as ADRs in [`docs/adr/`](docs/adr/).

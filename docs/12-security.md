@@ -6,7 +6,7 @@ invoice fields, not an internet-facing service.
 
 | Area | State | Evidence |
 |---|---|---|
-| Network exposure | Published only on `127.0.0.1` (prod :8000, dev :8001); Grafana/Prometheus/Loki are opt-in via the `monitoring` profile | `deploy/docker-compose.yml`, `docker ps` |
+| Network exposure | Published only on `127.0.0.1` (prod :8000, dev :8001); Prometheus, Grafana and Loki run in the separate monitoring hub (also localhost only), which scrapes `/metrics` over the shared `monitoring` Docker network | `deploy/docker-compose.yml`, `docker ps` |
 | Browser hardening | CSP (`script-src 'self'`, no framing, `object-src 'none'`), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP; no inline scripts or handlers | `web/security.py`, `tests/integration/test_security_headers.py` |
 | XSS | Jinja2 autoescape; CSP as a second layer; KSeF-supplied text is only ever rendered escaped | templates, CSP test |
 | Secrets | KSeF token only in the local `.env`; never logged; `SecretStr` in settings; gitleaks in CI | `config.py`, `security.yml` |

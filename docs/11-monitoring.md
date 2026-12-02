@@ -3,13 +3,14 @@
 Free, self-hosted, no data leaves the machine (this rules out hosted error trackers). Nothing sensitive
 is exposed: metrics are counts, states and timestamps; logs redact amounts, NIPs and tokens.
 
-## Tier 1, always on (Phase 0)
-Structured JSON logs with a request ID, `/health` (liveness), `/ready` (data directory and database),
-`/metrics` (Prometheus).
+## What this repository owns
 
-## Business metrics (Phase 7)
-Read from the database at **scrape time** (`observability/domain_metrics.py`), so they stay correct
-across restarts and the services need no instrumentation.
+**Tier 1, always on (Phase 0):** structured JSON logs with a request ID, `/health` (liveness),
+`/ready` (data directory and database), `/metrics` (Prometheus).
+
+**Business metrics (Phase 7):** read from the database at **scrape time**
+(`observability/domain_metrics.py`), so they stay correct across restarts and the services need no
+instrumentation.
 
 | Metric | Meaning |
 |---|---|
@@ -25,27 +26,37 @@ Browser Web Vitals: `static/js/vitals.js` measures LCP, FCP, CLS, INP and TTFB w
 observers and sends one tiny sample per metric to `POST /vitals` when the page is hidden. The server
 keeps only histograms labelled by a fixed set of page names (record ids never become labels).
 
-## Tier 2: `docker compose --profile monitoring up -d`
-Run from `deploy/`. Prometheus (scrape and alert rules), Grafana (provisioned dashboard and
-datasources), Loki + Alloy (the app's container logs). Ports are bound to `127.0.0.1`:
-Grafana http://localhost:3000 (admin password from `GRAFANA_ADMIN_PASSWORD`), Prometheus :9090.
+## Tier 2: the central monitoring hub
 
-* Dashboard "MyInvoices overview": uptime, last successful sync age, HTTP rate/latency/status,
-  sync runs, invoices by KSeF state, process CPU/memory, Web Vitals p75 per page, firing alerts.
-* Alert rules in `deploy/monitoring/rules/myinvoices.yml`: app down, no successful KSeF sync for
-  more than 3 days (the same limit as the warning chip on the Costs page), last sync failing,
-  an invoice rejected by KSeF, 5xx rate, slow requests, poor LCP.
-* No notification channel is configured on purpose (local-first). Alerts are visible in Prometheus
-  and on the dashboard; wiring e-mail or a phone push needs an SMTP account or a push service and is
-  left to the owner (see OPEN-QUESTIONS).
-* "Container resources" are the app process's own CPU and memory (`process_*`). Per-container cAdvisor
-  metrics were left out to avoid a privileged container.
-* The dashboard and the rules are checked by tests: every metric they reference must be exposed.
+Prometheus, Grafana, Loki and Alloy no longer live here. They run once for all of the owner's apps in
+the separate repository **`piotr6789/my-monitoring`** (local checkout `C:\projekty\my-monitoring`),
+which holds the scrape target, the **MyInvoices dashboard**, the **alert rules** (app down, no
+successful KSeF sync for more than 3 days, last sync failing, an invoice rejected by KSeF, 5xx rate,
+slow requests, poor LCP) and a Command center for every app. Grafana: http://localhost:3000 (the
+admin password is in the hub's production folder, not in this repository).
 
-Not exercised in CI: the compose stack itself (images are not started there). The config is validated
-with `docker compose --profile monitoring config` and by the tests above.
+How this app plugs in (`deploy/docker-compose.yml`):
+
+- the `app` container joins the shared Docker network **`monitoring`** under the alias
+  `<compose project>-app` (`myinvoices-app` in production, `myinvoices-dev-app` for the dev project, so
+  dev never shadows production), and the hub's Prometheus scrapes `/metrics` on port 8000;
+- the labels `monitoring.logs=true` and `monitoring.app=<compose project>` make the hub's Alloy ship
+  the container's logs to Loki.
+
+The network is declared with a fixed name and not as `external`, so the app starts and deploys with or
+without the hub installed.
+
+### Keeping the two repositories in step
+
+The dashboard and the rules query the metric families listed in
+`backend/tests/integration/test_metrics_contract.py`; that test fails if one of them stops being
+exposed. Renaming a metric therefore means changing this repository **and** the hub in the same time
+frame; the hub's post-deploy check (`scripts/smoke_queries.py`) sends every dashboard and rule query
+to the live Prometheus and reports one that stopped working. The "no successful KSeF sync for more
+than 3 days" alert in the hub must match `STALE_AFTER_DAYS` (the warning chip on the Costs page).
 
 ## Performance budgets in CI
+
 `lighthouserc.json` + `.github/workflows/lighthouse.yml` run Lighthouse CI against the app with demo
 data on pull requests that touch the frontend. Budgets (performance 0.9, accessibility 0.95, LCP 2.5 s,
 CLS 0.1, TBT 300 ms) **warn** for now and become errors once the baseline is stable.
