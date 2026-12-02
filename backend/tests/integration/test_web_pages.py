@@ -85,7 +85,7 @@ def test_missing_static_file_is_404_without_cache_header(client: TestClient) -> 
 def test_text_assets_are_gzipped_and_fonts_have_the_right_type(client: TestClient) -> None:
     css = client.get("/static/css/base.css", headers={"Accept-Encoding": "gzip"})
     assert css.headers.get("content-encoding") == "gzip"
-    font = client.get("/static/fonts/plus-jakarta-sans-latin-wght-normal.woff2")
+    font = client.get("/static/fonts/inter-latin-wght-normal.woff2")
     assert font.headers["content-type"] == "font/woff2"
     assert gzip.compress(b"x")
 
