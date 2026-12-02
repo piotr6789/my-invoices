@@ -162,7 +162,7 @@ def parse_fa3(xml: bytes) -> ParsedInvoice:
 
 def to_cost_invoice(parsed: ParsedInvoice, ksef_number: str) -> CostInvoice:
     """Combine a parsed invoice with its KSeF number (validated; its date is the receipt date)."""
-    number = KsefNumber.parse(ksef_number)
+    number = KsefNumber.parse(ksef_number, verify_checksum=False)  # KSeF delivered it
     return CostInvoice(
         ksef_number=number.value,
         seller_name=parsed.seller_name,

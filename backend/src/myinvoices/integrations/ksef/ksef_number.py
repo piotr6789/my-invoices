@@ -32,12 +32,17 @@ class KsefNumber:
     accepted_on: date
 
     @classmethod
-    def parse(cls, text: str) -> KsefNumber:
+    def parse(cls, text: str, *, verify_checksum: bool = True) -> KsefNumber:
+        """Parse a KSeF number; ``verify_checksum=False`` for numbers KSeF itself delivered.
+
+        Some 2025 numbers delivered by KSeF do not satisfy the documented CRC-8, so a received
+        number is trusted by its source and only its shape and date are checked.
+        """
         match = _PATTERN.match(text.strip())
         if match is None:
             raise ValueError("a KSeF number has 35 characters: NIP-YYYYMMDD-12HEX-2HEX")
         nip, day, _, checksum = match.groups()
-        if f"{crc8(text.strip()[:32].encode()):02X}" != checksum:
+        if verify_checksum and f"{crc8(text.strip()[:32].encode()):02X}" != checksum:
             raise ValueError("KSeF number checksum is invalid")
         try:
             accepted_on = date(int(day[:4]), int(day[4:6]), int(day[6:]))

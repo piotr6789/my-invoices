@@ -157,3 +157,9 @@ def test_invoices_over_one_megabyte_are_rejected() -> None:
 
 def test_invalid_utf8_is_reported() -> None:
     assert any("not valid UTF-8" in p for p in technical_problems(b"<a>\xff\xfe</a>"))
+
+
+def test_a_received_number_with_a_nonstandard_checksum_is_accepted_but_typed_ones_are_not() -> None:
+    odd = OFFICIAL_EXAMPLE[:-2] + ("00" if not OFFICIAL_EXAMPLE.endswith("00") else "01")
+    assert not KsefNumber.is_valid(odd)
+    assert KsefNumber.parse(odd, verify_checksum=False).seller_nip == OFFICIAL_EXAMPLE[:10]

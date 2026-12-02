@@ -163,3 +163,7 @@ on the owner's machine (never in the repo). Nothing below contains real names, N
 - Secrets only in the local `.env` or `data/`; never logged, never in the repo.
 - Validate every outgoing XML against the official FA(3) XSD and KSeF's technical rules before sending.
 - Contract tests use recorded, anonymized responses; live tests are opt-in and never run in CI.
+
+### Received numbers with a non-matching checksum (tested on real data, confidence: observed)
+
+Nine FA(2) invoices from early 2025, delivered by KSeF itself, carry numbers whose last two hex digits do not equal the CRC-8 described above. Numbers KSeF delivers are trusted by their source: the cost sync checks their shape and date but not the checksum (`KsefNumber.parse(..., verify_checksum=False)`). Typed or user-supplied numbers are still fully verified.
