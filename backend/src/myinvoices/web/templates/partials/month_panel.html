@@ -91,6 +91,10 @@
   </section>
   {% endif %}
 
+  {% for v in (o.obligations or o.preview) if v.obligation.kind.value == "vat7" and v.obligation.amount.amount < 0 %}
+  <div class="notice" role="alert">Nadwyżka VAT naliczonego nad należnym: {{ (v.obligation.amount * -1)|money }}. Aplikacja nie przenosi jej na kolejny miesiąc i pokazuje 0 do zapłaty. Zdecyduj z księgową, czy przenieść nadwyżkę, czy wnioskować o zwrot.</div>
+  {% endfor %}
+
   {% if o.obligations %}
   <section aria-labelledby="h-obl">
     <div class="card-head"><h2 id="h-obl">Do zapłaty</h2><span class="muted">Szacunek do własnej kontroli, nie porada podatkowa</span></div>

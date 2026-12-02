@@ -43,7 +43,11 @@ class ContractorRecord:
 
 @dataclass(frozen=True, slots=True)
 class KsefState:
-    """Where an issued invoice stands in KSeF: none, pending, accepted or rejected."""
+    """Where an issued invoice stands in KSeF: none, pending, accepted, rejected or imported.
+
+    ``imported`` marks a historical invoice brought in from another system: it counts in the
+    month and the reports but is never sent to KSeF.
+    """
 
     state: str = "none"
     reference: str | None = None

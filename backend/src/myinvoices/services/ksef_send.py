@@ -44,6 +44,10 @@ class KsefSendService:
 
     def send(self, invoice_id: int) -> InvoiceRecord:
         record = self._issued(invoice_id)
+        if record.ksef.state == "imported":
+            raise ServiceError(
+                "To faktura historyczna zaimportowana do aplikacji, nie wysyła się jej do KSeF"
+            )
         if record.ksef.state == "accepted":
             raise ServiceError("Ta faktura jest już przyjęta przez KSeF")
         if record.ksef.state == "pending":
@@ -72,6 +76,8 @@ class KsefSendService:
         """Poll the submission and store the outcome (accepted with number, or rejected)."""
         record = self._issued(invoice_id)
         reference = record.ksef.reference
+        if record.ksef.state == "imported":
+            return record  # historical invoices have nothing to poll
         if record.ksef.state == "none" or reference is None:
             raise ServiceError("Ta faktura nie została jeszcze wysłana do KSeF")
         if record.ksef.state in ("accepted", "rejected"):

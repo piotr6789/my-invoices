@@ -23,6 +23,7 @@
 {% if state == "accepted" %}<span class="pill pill--gain pill--dot">Przyjęta przez KSeF</span>
 {%- elif state == "pending" %}<span class="pill pill--warn pill--dot pill--pulse">KSeF: przetwarzanie</span>
 {%- elif state == "rejected" %}<span class="pill pill--loss pill--dot">Odrzucona przez KSeF</span>
+{%- elif state == "imported" %}<span class="pill pill--flat" title="Faktura sprzed integracji z aplikacją, nie jest wysyłana do KSeF">Zaimportowana</span>
 {%- else %}<span class="pill pill--flat">Nie wysłano do KSeF</span>{% endif %}
 {%- endmacro %}
 
