@@ -11,7 +11,14 @@ from decimal import Decimal
 from myinvoices.domain.invoice import Invoice, InvoiceLine
 from myinvoices.domain.numbering import InvoiceNumber
 from myinvoices.domain.period import Period
-from myinvoices.domain.tax import SAMPLE_RULES, LumpSumTaxEngine, ObligationKind, TaxRules, ZusEntry
+from myinvoices.domain.tax import (
+    SAMPLE_RULES,
+    ContributionPayment,
+    LumpSumTaxEngine,
+    ObligationKind,
+    TaxRules,
+    ZusEntry,
+)
 from myinvoices.domain.vat import VatRate
 from tests.unit.domain_factories import contractor, pln
 
@@ -88,3 +95,38 @@ def test_contributions_larger_than_revenue_never_make_the_tax_negative() -> None
 def test_sample_rules_still_apply_the_rate_without_deductions() -> None:
     result = LumpSumTaxEngine(SAMPLE_RULES).compute(PERIOD, [invoice(line("1000.00"))], [])
     assert next(o for o in result if o.kind is ObligationKind.INCOME_TAX).amount == pln("120")
+
+
+def payment(day: str, social: str, health: str) -> ContributionPayment:
+    return ContributionPayment(date.fromisoformat(day), pln(social), pln(health), pln("0"))
+
+
+def test_payments_made_in_the_month_replace_the_schedule() -> None:
+    # social 500,00 + 50% of 1 000,00 health = 1 000,00 -> base 9 000 -> 1 080
+    paid = rules(contributions_paid=(payment("2026-06-12", "500.00", "1000.00"),))
+    tax, _ = income_tax(paid, invoice(line("10000.00")))
+    assert tax == Decimal(1080)
+
+
+def test_an_annual_health_settlement_is_just_a_larger_health_payment() -> None:
+    paid = rules(contributions_paid=(payment("2026-06-20", "420.86", "1332.98"),))
+    # 10 000 - 420,86 - 666,49 = 8 912,65 -> 8 913 -> 1 069,56 -> 1 070
+    tax, _ = income_tax(paid, invoice(line("10000.00")))
+    assert tax == Decimal(1070)
+
+
+def test_several_payments_in_one_month_add_up() -> None:
+    paid = rules(
+        contributions_paid=(
+            payment("2026-06-02", "400.00", "0"),
+            payment("2026-06-28", "0", "800.00"),
+        )
+    )
+    tax, _ = income_tax(paid, invoice(line("10000.00")))
+    assert tax == Decimal(1104)  # (10 000 - 400 - 400) * 12%
+
+
+def test_payments_in_other_months_do_not_count_and_the_schedule_applies() -> None:
+    other = rules(contributions_paid=(payment("2026-05-20", "999.00", "999.00"),))
+    tax, _ = income_tax(other, invoice(line("10000.00")))
+    assert tax == Decimal(1104)  # the schedule of the previous month, as without any payment

@@ -62,3 +62,4 @@
 - A deduction change after booking must trigger re-booking: the percentage is part of the booking fingerprint.
 - Decimal `normalize()` renders 50 as `5E+1`: form values use `format(x, "f")`.
 - inFakt's lump-sum statement rounds the taxable base of each rate to whole złoty before multiplying, and the rate is set per invoice line; the engine now does the same (3 pages of statement per month were compared offline, no differences).
+- Phase 10 progress: per-line ryczałt rate (migration 0005) and actually paid ZUS payments (migration 0006, Settings -> Taxes) drive the income tax deduction; a month with entered payments uses them, other months fall back to the schedule. Changing payments does not flag a booked month for re-booking yet (same as the other settings).

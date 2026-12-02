@@ -176,6 +176,18 @@ class ZusEntryRow(Base):
     labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
 
 
+class ContributionPaymentRow(Base):
+    """A ZUS payment actually made (from the eZUS history); drives the income tax deduction."""
+
+    __tablename__ = "contribution_payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    paid_on: Mapped[date] = mapped_column(Date, index=True)
+    social: Mapped[Decimal] = mapped_column(DecimalText(20))
+    health: Mapped[Decimal] = mapped_column(DecimalText(20))
+    labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
+
+
 class PayeeAccountRow(Base):
     """Where each obligation is paid (stored only in the local database, never in git)."""
 

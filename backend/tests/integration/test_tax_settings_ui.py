@@ -90,3 +90,32 @@ def test_seller_deduction_rules(client: TestClient) -> None:
     assert post(client, "/rules", {"seller_nip": "1111111111", "percent": "x"}).status_code == 400
     assert post(client, "/rules/delete", {"seller_nip": "1111111111"}).status_code == 303
     assert "paliwo" not in client.get(BASE).text
+
+
+def test_paid_contributions_can_be_added_validated_and_removed(client: TestClient) -> None:
+    page = client.get("/settings/taxes").text
+    assert "Zapłacone składki ZUS" in page
+    assert "Brak wpłat" in page
+
+    bad = client.post(
+        "/settings/taxes/payments", data={"paid_on": "17.12.2025", "social": "1", "health": "1"}
+    )
+    assert bad.status_code == 400
+    assert "RRRR-MM-DD" in bad.text
+    empty = client.post(
+        "/settings/taxes/payments", data={"paid_on": "2026-12-17", "social": "", "health": ""}
+    )
+    assert empty.status_code == 400
+
+    ok = client.post(
+        "/settings/taxes/payments",
+        data={"paid_on": "2026-12-17", "social": "420,86", "health": "830,58", "labor_fund": ""},
+        follow_redirects=False,
+    )
+    assert ok.status_code == 303
+    page = client.get("/settings/taxes").text
+    assert "2026-12-17" in page
+    assert "420,86" in page
+
+    client.post("/settings/taxes/payments/delete", data={"payment_id": "1"})
+    assert "Brak wpłat" in client.get("/settings/taxes").text

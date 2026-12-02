@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from myinvoices.db.models import (
     BookingRevisionRow,
+    ContributionPaymentRow,
     DeductionRuleRow,
     MonthStateRow,
     ObligationPaymentRow,
@@ -22,7 +23,13 @@ from myinvoices.db.models import (
 from myinvoices.domain.booking import BookingRevision
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.period import Period
-from myinvoices.domain.tax import Obligation, ObligationKind, ObligationPart, ZusEntry
+from myinvoices.domain.tax import (
+    ContributionPayment,
+    Obligation,
+    ObligationKind,
+    ObligationPart,
+    ZusEntry,
+)
 
 
 def _pln(value: Decimal | str) -> Money:
@@ -46,6 +53,41 @@ class TaxSettingsRepository:
         row.default_vat_deduction_percent = default_deduction
         self.session.add(row)
         self.session.flush()
+
+
+class ContributionPaymentRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def all(self) -> list[tuple[int, ContributionPayment]]:
+        rows = self.session.scalars(
+            select(ContributionPaymentRow).order_by(
+                ContributionPaymentRow.paid_on, ContributionPaymentRow.id
+            )
+        )
+        return [
+            (
+                r.id,
+                ContributionPayment(r.paid_on, _pln(r.social), _pln(r.health), _pln(r.labor_fund)),
+            )
+            for r in rows
+        ]
+
+    def add(self, payment: ContributionPayment) -> None:
+        self.session.add(
+            ContributionPaymentRow(
+                paid_on=payment.paid_on,
+                social=payment.social.amount,
+                health=payment.health.amount,
+                labor_fund=payment.labor_fund.amount,
+            )
+        )
+        self.session.flush()
+
+    def delete(self, payment_id: int) -> None:
+        self.session.execute(
+            delete(ContributionPaymentRow).where(ContributionPaymentRow.id == payment_id)
+        )
 
 
 class ZusRepository:
