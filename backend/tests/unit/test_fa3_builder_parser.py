@@ -324,6 +324,13 @@ def test_unreadable_documents_raise_a_clear_error(xml: bytes, message: str) -> N
         parse_fa3(xml)
 
 
+def test_an_fa2_invoice_with_the_older_namespace_and_prefix_is_parsed() -> None:
+    xml = purchase_invoice_xml().replace(b"/2025/06/25/13775/", b"/2023/06/29/12648/")
+    parsed = parse_fa3(xml)
+    assert parsed.groups
+    assert parsed.gross == parsed.net + parsed.vat
+
+
 def test_a_document_without_a_fa_section_is_rejected() -> None:
     xml = f'<Faktura xmlns="{NS[1:-1]}"><Naglowek/></Faktura>'.encode()
     with pytest.raises(Fa3ParseError, match="no Fa section"):
