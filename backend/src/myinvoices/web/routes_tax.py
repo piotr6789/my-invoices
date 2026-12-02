@@ -8,6 +8,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from myinvoices.db.tax_repositories import (
+    ContributionPaymentRepository,
     DeductionRuleRepository,
     PayeeAccountRepository,
     TaxSettingsRepository,
@@ -39,6 +40,7 @@ def _page(
         rate=format(rate.normalize(), "f"),
         deduction=format(deduction.normalize(), "f"),
         zus=list(reversed(ZusRepository(session).all())),
+        payments=list(reversed(ContributionPaymentRepository(session).all())),
         accounts=PayeeAccountRepository(session).all(),
         kinds=[(kind, OBLIGATION_TITLES[kind][0]) for kind in OBLIGATION_ORDER],
         rules=sorted(
@@ -118,6 +120,28 @@ def delete_zus(
         TaxSettingsService(session).delete_zus(month)
     except ServiceError as error:
         return _fail(request, session, error)
+    return _done()
+
+
+@router.post("/settings/taxes/payments", response_model=None)
+def add_payment(
+    request: Request,
+    session: DbSession,
+    paid_on: Field,
+    social: Annotated[str, Form()] = "",
+    health: Annotated[str, Form()] = "",
+    labor_fund: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    try:
+        TaxSettingsService(session).add_payment(paid_on, social, health, labor_fund)
+    except ServiceError as error:
+        return _fail(request, session, error)
+    return _done()
+
+
+@router.post("/settings/taxes/payments/delete", response_model=None)
+def delete_payment(session: DbSession, payment_id: Annotated[int, Form()]) -> RedirectResponse:
+    TaxSettingsService(session).delete_payment(payment_id)
     return _done()
 
 

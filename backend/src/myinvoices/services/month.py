@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from myinvoices.db.repositories import CostRecord, CostRepository, InvoiceRecord, InvoiceRepository
 from myinvoices.db.tax_repositories import (
     BookingRepository,
+    ContributionPaymentRepository,
     DeductionRuleRepository,
     MonthRepository,
     PayeeAccountRepository,
@@ -118,6 +119,7 @@ class MonthService:
         self.deductions = DeductionRuleRepository(session)
         self.settings = TaxSettingsRepository(session)
         self.zus = ZusRepository(session)
+        self.payments_made = ContributionPaymentRepository(session)
         self.clock = clock
 
     # -- configuration -------------------------------------------------------------------------
@@ -128,6 +130,7 @@ class MonthService:
             income_tax_rate=rate,
             zus_monthly=Money.zero(Currency.PLN),
             zus_schedule=entries,
+            contributions_paid=tuple(p for _, p in self.payments_made.all()),
             verified=False,
         )
 

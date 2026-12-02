@@ -61,6 +61,36 @@
     </form>
   </section>
 
+  <section class="card" aria-labelledby="h-paid">
+    <h2 id="h-paid" class="card-head">Zapłacone składki ZUS</h2>
+    <p class="muted">Kwoty z historii wpłat w eZUS. Składki społeczne i połowa zdrowotnej obniżają przychód w miesiącu wpłaty (ryczałt). Roczne rozliczenie zdrowotnej wpisz jako większą składkę zdrowotną. Miesiąc bez wpisu korzysta z harmonogramu powyżej.</p>
+    {% if payments %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Data wpłaty</th><th class="num-col">Społeczne</th><th class="num-col">Zdrowotna</th><th class="num-col">Fundusz Pracy</th><th></th></tr></thead>
+      <tbody>
+        {% for pid, p in payments %}
+        <tr>
+          <td class="cell-main">{{ p.paid_on.isoformat() }}</td>
+          <td class="num-col num">{{ p.social|money }}</td><td class="num-col num">{{ p.health|money }}</td><td class="num-col num">{{ p.labor_fund|money }}</td>
+          <td><form method="post" action="/settings/taxes/payments/delete"><input type="hidden" name="payment_id" value="{{ pid }}"><button class="btn btn--ghost" type="submit">Usuń</button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty-state"><h2>Brak wpłat</h2><p>Dodaj zapłacone składki, aby ryczałt był liczony po odliczeniu.</p></div>
+    {% endif %}
+    <form method="post" action="/settings/taxes/payments" autocomplete="off">
+      <div class="form-grid">
+        <div class="field"><label for="p-date">Data wpłaty (RRRR-MM-DD)</label><input id="p-date" class="input" name="paid_on" placeholder="2026-12-17" required></div>
+        <div class="field"><label for="p-social">Społeczne</label><input id="p-social" class="input" name="social" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field"><label for="p-health">Zdrowotna</label><input id="p-health" class="input" name="health" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field"><label for="p-fp">Fundusz Pracy</label><input id="p-fp" class="input" name="labor_fund" inputmode="decimal" placeholder="0,00"></div>
+      </div>
+      <p><button class="btn btn--primary" type="submit">Dodaj wpłatę</button></p>
+    </form>
+  </section>
+
   <section class="card" aria-labelledby="h-rules">
     <h2 id="h-rules" class="card-head">Odliczenie VAT wg sprzedawcy</h2>
     <p class="muted">Domyślny procent dla wszystkich faktur danego sprzedawcy (np. 50% dla paliwa). Procent ustawiony na konkretnej fakturze ma pierwszeństwo.</p>

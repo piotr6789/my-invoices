@@ -6,11 +6,13 @@ it (especially the payee accounts) is ever written to git.
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.orm import Session
 
 from myinvoices.db.tax_repositories import (
+    ContributionPaymentRepository,
     DeductionRuleRepository,
     PayeeAccountRepository,
     TaxSettingsRepository,
@@ -18,7 +20,7 @@ from myinvoices.db.tax_repositories import (
 )
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.period import Period
-from myinvoices.domain.tax import ObligationKind, ZusEntry
+from myinvoices.domain.tax import ContributionPayment, ObligationKind, ZusEntry
 from myinvoices.services.errors import ServiceError
 
 NBSP = chr(0xA0)
@@ -55,6 +57,7 @@ class TaxSettingsService:
         self.zus = ZusRepository(session)
         self.accounts = PayeeAccountRepository(session)
         self.rules = DeductionRuleRepository(session)
+        self.payments = ContributionPaymentRepository(session)
 
     def save_rates(self, income_tax_rate: str, default_deduction: str) -> None:
         rate = _percent(income_tax_rate, "Stawka ryczałtu")
@@ -87,6 +90,24 @@ class TaxSettingsService:
             self.zus.delete(Period.parse(month))
         except ValueError as error:
             raise ServiceError("ZUS: podaj miesiąc w formacie RRRR-MM") from error
+
+    def add_payment(self, paid_on: str, social: str, health: str, labor_fund: str) -> None:
+        try:
+            day = date.fromisoformat(paid_on.strip())
+        except ValueError as error:
+            raise ServiceError("Data wpłaty: podaj datę w formacie RRRR-MM-DD") from error
+        payment = ContributionPayment(
+            day,
+            _money(social, "Składki społeczne"),
+            _money(health, "Składka zdrowotna"),
+            _money(labor_fund, "Fundusz Pracy"),
+        )
+        if payment.social.is_zero() and payment.health.is_zero() and payment.labor_fund.is_zero():
+            raise ServiceError("Wpisz kwotę przynajmniej jednej składki")
+        self.payments.add(payment)
+
+    def delete_payment(self, payment_id: int) -> None:
+        self.payments.delete(payment_id)
 
     def save_rule(self, seller_nip: str, percent: str, note: str) -> None:
         digits = "".join(ch for ch in seller_nip if ch.isdigit())

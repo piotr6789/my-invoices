@@ -54,6 +54,21 @@ class ZusEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class ContributionPayment:
+    """A ZUS payment the owner actually made (taken from the eZUS history).
+
+    Social contributions reduce the revenue of the month in which they were paid, health ones by
+    half (``TaxRules.health_deduction_percent``); the Labour Fund is not deductible. An annual
+    health settlement is simply a payment with a larger ``health`` amount.
+    """
+
+    paid_on: date
+    social: Money
+    health: Money
+    labor_fund: Money = Money.zero(PLN)  # noqa: RUF009 - Money is immutable
+
+
+@dataclass(frozen=True, slots=True)
 class Obligation:
     kind: ObligationKind
     amount: Money
@@ -78,6 +93,8 @@ class TaxRules:
     income_tax_due_day: int = 20
     vat7_due_day: int = 25
     zus_schedule: tuple[ZusEntry, ...] = ()
+    # Actual payments; a month that has any is deducted from them, other months from the schedule.
+    contributions_paid: tuple[ContributionPayment, ...] = ()
     round_income_tax: bool = True
     round_vat: bool = True
     # inFakt rounds the taxable base of every rate to whole zloty (half up) before the rate.
@@ -224,6 +241,11 @@ class LumpSumTaxEngine:
     def _paid_contributions(self, period: Period) -> tuple[Money, Money]:
         """Social and health contributions that reduce this month's revenue."""
         zero = Money.zero(PLN)
+        paid = [p for p in self.rules.contributions_paid if period.contains(p.paid_on)]
+        if paid:
+            social = Money.sum((p.social for p in paid), PLN)
+            health = Money.sum((p.health for p in paid), PLN)
+            return social, (health * self.rules.health_deduction_percent / 100).rounded(2)
         if not self.rules.deduct_previous_month_zus:
             return zero, zero
         entry = zus_entry_for(self.rules, period.previous)
