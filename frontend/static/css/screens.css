@@ -27,6 +27,7 @@
 .table tfoot td { font-weight: 800; border-top: 1px solid var(--border); border-bottom: 0; }
 .row-new { animation: row-flash 1.6s var(--ease-out) backwards; }
 @keyframes row-flash { from { background: var(--primary-soft); } }
+.toolbar { margin-bottom: var(--space-4); }
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 
 /* ---- Forms -------------------------------------------------------------------------------- */
@@ -138,3 +139,4 @@
 .card--warn { border-color: var(--warn); background: var(--warn-soft); }
 .switch { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .switch input { accent-color: var(--primary); }
+.toolbar .filters .input { width: auto; min-width: 12rem; }
