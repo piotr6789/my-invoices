@@ -50,7 +50,7 @@
     <h2 id="h-lines" class="card-head">Pozycje</h2>
     <div id="lines" class="lines"
          hx-post="/partials/invoice-totals" hx-trigger="input delay:150ms, change" hx-target="#totals" hx-swap="innerHTML" hx-include="#invoice-form">
-      <div class="line line--head" aria-hidden="true"><span>Nazwa</span><span>Ilość</span><span>Jm</span><span>Cena netto</span><span>VAT</span></div>
+      <div class="line line--head" aria-hidden="true"><span>Nazwa</span><span>Ilość</span><span>Jm</span><span>Cena netto</span><span>VAT</span><span>Ryczałt</span></div>
       {% for row in form.rows %}{% set n = loop.index0 %}{% include "partials/invoice_line.html" %}{% endfor %}
     </div>
     <div class="actions">

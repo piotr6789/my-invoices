@@ -58,12 +58,18 @@ class LineRow:
     unit: str = ""
     price: str = "0,00"
     vat: str = "23%"
+    rate: str = ""  # lump-sum income tax rate in percent; "" = the default from the settings
 
 
 def rows_from_input(data: InvoiceInput) -> list[LineRow]:
     return [
         LineRow(
-            ln.name, format_quantity(ln.quantity), ln.unit, format_price(ln.unit_net), ln.vat_label
+            ln.name,
+            format_quantity(ln.quantity),
+            ln.unit,
+            format_price(ln.unit_net),
+            ln.vat_label,
+            "" if ln.income_tax_rate is None else format(ln.income_tax_rate.normalize(), "f"),
         )
         for ln in data.lines
     ]
@@ -81,6 +87,7 @@ def rows_from_form(form: Mapping[str, str]) -> list[LineRow]:
                 form.get(f"unit_{index}", ""),
                 form.get(f"price_{index}", ""),
                 form.get(f"vat_{index}", "23%"),
+                form.get(f"rate_{index}", ""),
             )
         )
     return rows
@@ -123,6 +130,17 @@ def _parse_date(text: str, label: str, errors: list[str]) -> date | None:
         return None
 
 
+INCOME_TAX_RATES = ("17", "15", "14", "12.5", "12", "10", "8.5", "5.5", "3", "2")
+
+
+def _parse_income_rate(text: str) -> tuple[bool, Decimal | None]:
+    """(valid, rate): empty means the default (None); only statutory rates are valid."""
+    value = text.strip().replace(",", ".")
+    if not value:
+        return True, None
+    return (True, Decimal(value)) if value in INCOME_TAX_RATES else (False, None)
+
+
 def parse_invoice_form(form: Mapping[str, str]) -> ParsedInvoiceForm:
     """Strictly parse a submitted editor; ``data`` is None when anything is invalid."""
     rows = rows_from_form(form)
@@ -152,7 +170,13 @@ def parse_invoice_form(form: Mapping[str, str]) -> ParsedInvoiceForm:
         if price is None:
             errors.append(f"Pozycja {index}: cena musi być liczbą")
         if quantity is not None and price is not None:
-            lines.append(LineInput(row.name.strip(), quantity, row.unit.strip(), price, row.vat))
+            valid, rate = _parse_income_rate(row.rate)
+            if not valid:
+                errors.append(f"Pozycja {index}: nieznana stawka ryczałtu")
+                continue
+            lines.append(
+                LineInput(row.name.strip(), quantity, row.unit.strip(), price, row.vat, rate)
+            )
     if errors or contractor_id is None or issue is None or sale is None or not term_text.isdigit():
         return parsed
     parsed.data = InvoiceInput(contractor_id, issue, sale, int(term_text), tuple(lines))
