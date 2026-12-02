@@ -276,3 +276,59 @@ def test_a_stale_successful_sync_shows_a_warning_chip(client: TestClient) -> Non
         )
         session.commit()
     assert "Brak udanej synchronizacji od 4 dni" in client.get("/partials/sync-status").text
+
+
+def _fetch_one(client: TestClient, number: str = "FV/1") -> str:
+    ksef = fake(client).deliver(purchase_invoice_xml(number=number), NOW)
+    client.post("/partials/costs/fetch")
+    return ksef
+
+
+def test_an_invoice_can_be_switched_out_of_the_tax_calculation_and_back(client: TestClient) -> None:
+    ksef = _fetch_one(client)
+    assert "100% VAT" in client.get("/costs").text
+
+    off = client.post("/partials/costs/include", data={"ksef_number": ksef})
+    assert "nie rozliczana" in off.text
+    assert "nie będzie rozliczana" in toast(off)
+
+    on = client.post("/partials/costs/include", data={"ksef_number": ksef, "included": "on"})
+    assert "100% VAT" in on.text
+    assert "nie rozliczana" not in on.text
+
+
+def test_excluding_a_seller_applies_to_later_invoices_and_can_be_overridden(
+    client: TestClient,
+) -> None:
+    first = _fetch_one(client, "FV/1")
+    response = client.post("/partials/costs/exclude-seller", data={"ksef_number": first})
+    assert "nie rozliczana" in response.text
+    assert "zapisana" in toast(response)
+
+    second = _fetch_one(client, "FV/2")
+    page = client.get("/costs").text
+    assert page.count("nie rozliczana") == 2  # the new invoice follows the seller rule
+
+    back = client.post("/partials/costs/include", data={"ksef_number": second, "included": "on"})
+    assert back.text.count("nie rozliczana") == 1  # forced on despite the 0% rule
+    assert "100% VAT" in back.text
+
+
+def test_switching_an_unknown_invoice_is_a_toast_not_an_error(client: TestClient) -> None:
+    response = client.post("/partials/costs/include", data={"ksef_number": "nope"})
+    assert response.status_code == 200
+    assert "Nie znaleziono" in toast(response)
+
+
+def test_an_unreadable_invoice_is_announced_clearly(client: TestClient) -> None:
+    good = fake(client).deliver(purchase_invoice_xml(number="GOOD"), NOW - timedelta(days=2))
+    bad = fake(client).deliver(purchase_invoice_xml(number="BAD"), NOW - timedelta(days=1))
+    inbox = fake(client)._inbox
+    inbox[1] = type(inbox[1])(bad, inbox[1].storage_time, b"<not-an-invoice/>")
+    response = client.post("/partials/costs/fetch")
+    assert "Nie udało się sparsować faktur z KSeF: 1" in toast(response)
+    page = client.get("/costs").text
+    assert "Nie udało się sparsować faktur: 1" in page
+    assert bad in page
+    assert good not in page.split("Nie udało się sparsować faktur")[1].split("Faktury kosztowe")[0]
+    assert "Nie sparsowano faktur: 1" in page

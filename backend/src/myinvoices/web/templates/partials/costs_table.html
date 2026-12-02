@@ -2,7 +2,7 @@
 {% if items %}
 <div class="table-wrap">
   <table class="table table--rows">
-    <thead><tr><th>Sprzedawca</th><th>Numer</th><th>Otrzymana</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Księgowanie</th></tr></thead>
+    <thead><tr><th>Sprzedawca</th><th>Numer</th><th>Otrzymana</th><th class="num-col">Netto</th><th class="num-col">VAT</th><th>Rozliczaj</th><th>Księgowanie</th></tr></thead>
     <tbody>
       {% for r in items %}{% set c = r.cost %}
       <tr{% if new_numbers and c.ksef_number in new_numbers %} class="row-new"{% endif %}>
@@ -11,6 +11,21 @@
         <td class="num">{{ c.acquired_on|date }}<div class="cell-sub">wystawiona {{ c.issue_date|date }}</div></td>
         <td class="num-col num">{{ c.net|money }}</td>
         <td class="num-col num">{{ c.vat|money }}</td>
+        {% set pct = percents[c.ksef_number] %}
+        <td>
+          <form class="inline-form" hx-post="/partials/costs/include" hx-target="#costs-content" hx-trigger="change">
+            <input type="hidden" name="ksef_number" value="{{ c.ksef_number }}">
+            <input type="hidden" name="kind" value="{{ kind }}">
+            <label class="switch"><input type="checkbox" name="included" value="on" aria-label="Rozliczaj w podatku"{% if pct > 0 %} checked{% endif %}><span>{% if pct > 0 %}{{ pct|int }}% VAT{% else %}nie rozliczana{% endif %}</span></label>
+          </form>
+          {% if pct > 0 and c.seller_nip %}
+          <form class="inline-form" hx-post="/partials/costs/exclude-seller" hx-target="#costs-content" hx-confirm="Nie odliczać VAT z żadnej faktury tego sprzedawcy?">
+            <input type="hidden" name="ksef_number" value="{{ c.ksef_number }}">
+            <input type="hidden" name="kind" value="{{ kind }}">
+            <button class="btn btn--ghost" type="submit">Nie rozliczaj od tego sprzedawcy</button>
+          </form>
+          {% endif %}
+        </td>
         <td>{{ included_pill(r.included_in_revision is not none) }}</td>
       </tr>
       {% endfor %}
