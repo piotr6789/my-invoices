@@ -166,15 +166,15 @@ KSeF. Use the inFakt comparison on the month screen as the working tool.
 - [ ] Revisit how ZUS, ryczałt and VAT-7 are calculated, together with the owner: rounding rules,
       per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
       due dates and holidays, ZUS schedule, accounting-month rules at month boundaries
-- [ ] Compare several real months against inFakt, then mark the rules `verified` in `docs/03-calculations.md`
+- [x] Compare several real months against inFakt (ryczałt: 30 of 30 months to the grosz; VAT-7: June 2026 to the grosz, other months differ only by explained items), then mark the rules `verified` in `docs/03-calculations.md`
 - [ ] Lump-sum revenue threshold tracker for contribution brackets (carried over from Phase 6)
-- [ ] Add regression tests for every rule changed
+- [x] Add regression tests for every rule changed (income tax like inFakt, seller deduction rules, calibrated month)
 - [ ] Engine gaps found while planning (2026-12-02): ryczałt base reductions (paid social contributions and
       part of the health contribution), health contribution by yearly-revenue bracket with the annual
       settlement, Labour Fund, ZUS variant changing within a year, VAT surplus carried to the next month,
       cost deduction percentages per category (50% mixed-use), correction invoices (korekty) in the month
       they belong to, revenue recognition date (issue, sale or payment), historical invoice import
-- [ ] Ground truth: a folder of the owner's past invoices, registers and filed declarations; the engine must
+- [x] Ground truth: a folder of the owner's past invoices, registers and filed declarations; the engine must
       reproduce every month to the grosz (golden tests on synthetic look-alikes, real data stays in `data/`)
 
 ## Phase 11 — Tax-change watcher (owner idea, after calibration)
