@@ -21,7 +21,7 @@ from myinvoices.integrations.ksef.client import (
     SubmissionState,
     SubmissionStatus,
 )
-from myinvoices.integrations.ksef.fa3_parser import NS
+from myinvoices.integrations.ksef.fa3_parser import NAMESPACES
 from myinvoices.integrations.ksef.ksef_number import crc8
 from myinvoices.integrations.ksef.xsd import secure_parser, validate_fa3
 
@@ -41,7 +41,7 @@ def _identify(xml: bytes) -> tuple[str, str, str]:
     root = etree.fromstring(xml, parser=secure_parser())
 
     def text(path: str) -> str:
-        node = root.find("/".join(f"{NS}{part}" for part in path.split("/")))
+        node = root.find("/".join(f"{NAMESPACES[0]}{part}" for part in path.split("/")))
         return (node.text or "").strip() if node is not None else ""
 
     return (
