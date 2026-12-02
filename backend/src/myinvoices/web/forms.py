@@ -98,7 +98,7 @@ def totals_from_rows(rows: list[LineRow]) -> InvoiceTotals:
     lines: list[InvoiceLine] = []
     for row in rows:
         quantity, price = parse_decimal(row.quantity), parse_decimal(row.price)
-        if quantity > 0 and price >= 0:
+        if quantity > 0:
             lines.append(
                 InvoiceLine(
                     row.name or "-",

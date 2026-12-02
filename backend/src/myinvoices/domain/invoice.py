@@ -67,8 +67,6 @@ class InvoiceLine:
             raise TypeError("quantity must be Decimal")
         if self.quantity <= 0:
             raise ValueError("quantity must be positive")
-        if self.unit_net.amount < 0:
-            raise ValueError("unit net price must not be negative")
 
     @property
     def net(self) -> Money:
