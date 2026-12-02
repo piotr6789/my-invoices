@@ -52,8 +52,15 @@ class InvoiceLine:
     unit: str
     unit_net: Money
     vat_rate: VatRate
+    # Lump-sum income tax rate of this line in percent (inFakt sets it per line).
+    # None = the rate from the tax rules. Only the monthly income tax uses it.
+    income_tax_rate: Decimal | None = None
 
     def __post_init__(self) -> None:
+        if self.income_tax_rate is not None and not (
+            isinstance(self.income_tax_rate, Decimal) and Decimal(0) <= self.income_tax_rate <= 100
+        ):
+            raise ValueError("income_tax_rate must be a Decimal between 0 and 100")
         if not self.name.strip():
             raise ValueError("line name is required")
         if not isinstance(self.quantity, Decimal):

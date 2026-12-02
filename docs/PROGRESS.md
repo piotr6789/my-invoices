@@ -61,3 +61,4 @@
 - The inFakt VAT-7 of the sample month cannot be reproduced from the cost invoices with simple 50/100% rules: the deduction percentage is therefore configurable per invoice and per seller, and the question stays open (OPEN-QUESTIONS, Phase 10).
 - A deduction change after booking must trigger re-booking: the percentage is part of the booking fingerprint.
 - Decimal `normalize()` renders 50 as `5E+1`: form values use `format(x, "f")`.
+- inFakt's lump-sum statement rounds the taxable base of each rate to whole złoty before multiplying, and the rate is set per invoice line; the engine now does the same (3 pages of statement per month were compared offline, no differences).
