@@ -13,7 +13,7 @@
 {% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
 <form class="screen" method="post" action="/settings" autocomplete="off">
-  <section class="card" aria-labelledby="h-seller">
+  <section class="card card--form" aria-labelledby="h-seller">
     <h2 id="h-seller" class="card-head">Sprzedawca</h2>
     <div class="form-grid">
       <div class="field"><label for="name">Nazwa</label><input id="name" class="input" name="name" value="{{ values.name }}" required></div>
@@ -23,17 +23,17 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="h-bank">
+  <section class="card card--form" aria-labelledby="h-bank">
     <h2 id="h-bank" class="card-head">Rachunek bankowy</h2>
     <div class="form-grid">
       <div class="field"><label for="bank_name">Bank</label><input id="bank_name" class="input" name="bank_name" value="{{ values.bank_name }}"></div>
       <div class="field"><label for="swift">SWIFT</label><input id="swift" class="input" name="swift" value="{{ values.swift }}"></div>
       <div class="field"><label for="bank_account">Numer konta</label><input id="bank_account" class="input" name="bank_account" value="{{ values.bank_account }}" required></div>
-      <div class="field"><label for="payment_term_days">Domyślny termin płatności (dni)</label><input id="payment_term_days" class="input input--num" name="payment_term_days" value="{{ values.payment_term_days }}" inputmode="numeric"></div>
+      <div class="field"><label for="payment_term_days">Domyślny termin płatności (dni)</label><input id="payment_term_days" class="input" name="payment_term_days" value="{{ values.payment_term_days }}" inputmode="numeric"></div>
     </div>
   </section>
 
-  <section class="card" aria-labelledby="h-ksef">
+  <section class="card card--form" aria-labelledby="h-ksef">
     <h2 id="h-ksef" class="card-head">KSeF</h2>
     <div class="notice notice--info">Tryb: <strong>{{ ksef_env }}</strong>. Nic nie jest wysyłane do prawdziwego KSeF; wysyłka zostanie włączona na ostatnim etapie projektu.</div>
   </section>

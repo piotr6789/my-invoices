@@ -40,9 +40,9 @@
     <h2 id="h-head" class="card-head">Dane faktury</h2>
     <div class="form-grid">
       <div class="field"><label for="buyer">Nabywca</label><input id="buyer" class="input" value="{{ contractor.contractor.name if contractor else '' }}" readonly></div>
-      <div class="field"><label for="issue_date">Data wystawienia</label><input id="issue_date" class="input" name="issue_date" type="date" value="{{ form.issue_date }}" required></div>
-      <div class="field"><label for="sale_date">Data sprzedaży</label><input id="sale_date" class="input" name="sale_date" type="date" value="{{ form.sale_date }}" required></div>
-      <div class="field"><label for="term">Termin płatności (dni)</label><input id="term" class="input input--num" name="term" value="{{ form.term }}" inputmode="numeric"></div>
+      <div class="field"><label for="issue_date">Data wystawienia</label><input id="issue_date" class="input" name="issue_date" type="text" data-picker="date" value="{{ form.issue_date }}" required></div>
+      <div class="field"><label for="sale_date">Data sprzedaży</label><input id="sale_date" class="input" name="sale_date" type="text" data-picker="date" value="{{ form.sale_date }}" required></div>
+      <div class="field"><label for="term">Termin płatności (dni)</label><input id="term" class="input" name="term" value="{{ form.term }}" inputmode="numeric"></div>
     </div>
   </section>
 

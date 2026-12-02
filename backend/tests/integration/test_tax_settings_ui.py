@@ -119,3 +119,20 @@ def test_paid_contributions_can_be_added_validated_and_removed(client: TestClien
 
     client.post("/settings/taxes/payments/delete", data={"payment_id": "1"})
     assert "Brak wpłat" in client.get("/settings/taxes").text
+
+
+def test_dates_are_picked_with_the_calendar_not_typed(client: TestClient) -> None:
+    html = client.get(BASE).text
+    assert 'name="paid_on" type="text" data-picker="date"' in html
+    assert 'name="month" type="text" data-picker="month"' in html
+    assert "RRRR-MM-DD)" not in html  # the format hint is no longer in the label
+
+
+def test_the_invoice_editor_uses_the_calendar_for_both_dates(client: TestClient) -> None:
+    from tests.integration.test_invoicing_ui import add_contractor, setup_seller
+
+    setup_seller(client)
+    add_contractor(client)
+    html = client.get("/invoices/new?contractor=1").text
+    assert html.count('data-picker="date"') == 2
+    assert 'type="date"' not in html
