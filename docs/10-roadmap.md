@@ -157,7 +157,7 @@ Gated on Phase 10 (calibration) and the owner's explicit go-ahead:
       KSeF data, until the differences are explained
 - [ ] First real KSeF send on TEST only, then `KSEF_ENV=prod` with the owner watching
 - [ ] Retire inFakt (owner's goal: replace it completely)
-- [ ] Choose the license, publish from a fresh repo (see `docs/PUBLISHING.md`), enable branch
+- [x] Choose the license (MIT), make the repo public (existing history kept), enable branch
       protection and runner approval rules
 
 ## Phase 10 — Tax policy review and calibration (next; gates the KSeF send)
