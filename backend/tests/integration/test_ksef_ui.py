@@ -332,3 +332,19 @@ def test_an_unreadable_invoice_is_announced_clearly(client: TestClient) -> None:
     assert bad in page
     assert good not in page.split("Nie udało się sparsować faktur")[1].split("Faktury kosztowe")[0]
     assert "Nie sparsowano faktur: 1" in page
+
+
+def test_an_imported_historical_invoice_is_never_sent_to_ksef(client: TestClient) -> None:
+    issued_invoice(client)
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        from myinvoices.db.repositories import InvoiceRepository
+
+        InvoiceRepository(session).set_ksef_state(1, state="imported")
+        session.commit()
+    detail = client.get("/invoices/1").text
+    assert "Zaimportowana" in detail
+    assert "Wyślij do KSeF" not in detail
+    refused = client.post("/invoices/1/ksef/send", follow_redirects=False)
+    assert refused.status_code == 400
+    assert "historyczna" in refused.text
+    assert fake(client)._submissions == {}  # nothing reached the (fake) KSeF

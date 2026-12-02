@@ -185,3 +185,17 @@ def test_deadline_strip_lists_unpaid_obligations_of_booked_months(client: TestCl
     assert 'href="/month?period=2026-11"' in html
     client.post("/partials/month/paid", data=PERIOD | {"kind": "zus", "value": "true"})
     assert client.get("/partials/deadlines").text.count('class="card deadline"') == 2
+
+
+def test_a_vat_surplus_is_warned_about_not_silently_zeroed(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client, ksef="BIG", vat="100000.00")  # input VAT far above the invoice's output VAT
+    html = client.get("/partials/month?period=2026-11").text
+    assert "Nadwyżka VAT naliczonego nad należnym" in html
+    assert "Zdecyduj z księgową" in html
+
+
+def test_no_surplus_warning_in_a_normal_month(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client)
+    assert "Nadwyżka VAT" not in client.get("/partials/month?period=2026-11").text
