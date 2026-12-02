@@ -222,8 +222,8 @@ def test_a_calibrated_month_with_the_real_rule_set_matches_the_expected_vat7(
     Half of an odd-grosz VAT rounds half-up (326,11 / 2 = 163,055 -> 163,06).
     """
     october(db_session, world)
-    for nip, percent in (("5000000001", 50), ("5000000002", 50), ("5000000005", 0)):
-        DeductionRuleRepository(db_session).set(nip, Decimal(percent), "")
+    for seller, percent in (("5000000001", 50), ("5000000002", 50), ("5000000005", 0)):
+        DeductionRuleRepository(db_session).set(seller, Decimal(percent), "")
     add_cost(db_session, ksef="L1", day="2026-10-04", vat="326.11", seller_nip="5000000001")
     add_cost(db_session, ksef="I1", day="2026-10-06", vat="16.00", seller_nip="5000000003")
     add_cost(db_session, ksef="T1", day="2026-10-21", vat="24.00", seller_nip="5000000004")
