@@ -180,4 +180,6 @@ backups live outside git and are ignored.
 
 ## License
 
-All rights reserved for now; the repository is private and will be reviewed before publication.
+Released under the [MIT License](LICENSE).
+
+The tax figures the app produces are an estimate for your own control, not filing advice.
