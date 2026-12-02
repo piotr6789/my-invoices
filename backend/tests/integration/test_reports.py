@@ -72,17 +72,18 @@ def test_a_month_is_summed_from_invoices_costs_and_the_preview(data: Session) ->
     m = ReportService(data, clock).month(NOV)
     assert m.revenue == pln("20000.00")  # 18 000 + 2 000
     assert m.costs_net == pln("1000.00")
-    assert m.income_tax == pln("2400")  # 12%
+    # 12% of (20 000 - 400 social - 50% of 800 health), both from the previous month's ZUS
+    assert m.income_tax == pln("2304")
     assert m.zus == pln("1200")
     assert m.estimated
-    assert m.profit == pln("15400.00")  # 20 000 - 1 000 - 0 VAT lost - 2 400 - 1 200
+    assert m.profit == pln("15496.00")  # 20 000 - 1 000 - 0 VAT lost - 2 304 - 1 200
 
 
 def test_non_deductible_vat_reduces_the_result(data: Session) -> None:
     MonthService(data, clock).set_cost_deduction("K1", Decimal(50))
     m = ReportService(data, clock).month(NOV)
     assert m.costs_total == pln("1115.00")  # 1 000 + 230 - 115
-    assert m.profit == pln("15285.00")
+    assert m.profit == pln("15381.00")
 
 
 def test_a_booked_month_is_no_longer_an_estimate(data: Session) -> None:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Protocol
 
@@ -80,6 +80,12 @@ class TaxRules:
     zus_schedule: tuple[ZusEntry, ...] = ()
     round_income_tax: bool = True
     round_vat: bool = True
+    # inFakt rounds the taxable base of every rate to whole zloty (half up) before the rate.
+    round_income_base: bool = True
+    # Contributions paid in a month reduce that month's revenue; by default the previous month's ZUS
+    # (due on the 20th) counts as paid in this month. Social in full, health at the share below.
+    deduct_previous_month_zus: bool = True
+    health_deduction_percent: Decimal = Decimal(50)
     verified: bool = False
 
     def __post_init__(self) -> None:
@@ -146,15 +152,12 @@ class LumpSumTaxEngine:
         costs: Sequence[CostInvoice],
     ) -> tuple[Obligation, ...]:
         rules = self.rules
-        revenue = Money.sum((i.totals.net for i in invoices), PLN)
         output_vat = Money.sum((i.totals.vat for i in invoices), PLN)
         input_vat = Money.sum((c.deductible_vat for c in costs), PLN)
 
         # The advance and the VAT balance are rounded to full zloty, like inFakt does (verified for
         # the advance on the owner's October figures); ZUS keeps its grosze.
-        income_tax = (revenue * rules.income_tax_rate / 100).rounded(
-            0 if rules.round_income_tax else 2
-        )
+        income_tax, income_parts = self._income_tax(period, invoices)
         vat7 = (output_vat - input_vat).rounded(0 if rules.round_vat else 2)
         zus = zus_entry_for(rules, period)
         zus_amount = zus.total if zus else rules.zus_monthly.rounded(2)
@@ -170,6 +173,8 @@ class LumpSumTaxEngine:
                 ObligationPart("Składki zdrowotne", zus.health),
                 ObligationPart("Fundusz pracy", zus.labor_fund),
             )
+        if income_parts:
+            parts[ObligationKind.INCOME_TAX] = income_parts
         return tuple(
             Obligation(
                 kind,
@@ -180,3 +185,61 @@ class LumpSumTaxEngine:
             )
             for kind in OBLIGATION_ORDER
         )
+
+    # -- lump-sum income tax, modelled on inFakt's monthly statement (docs/03-calculations.md) ----
+
+    def _income_tax(
+        self, period: Period, invoices: Sequence[Invoice]
+    ) -> tuple[Money, tuple[ObligationPart, ...]]:
+        rules = self.rules
+        revenue: dict[Decimal, Money] = {}
+        for invoice in invoices:
+            for line in invoice.lines:
+                rate = (
+                    line.income_tax_rate
+                    if line.income_tax_rate is not None
+                    else (rules.income_tax_rate)
+                )
+                revenue[rate] = revenue.get(rate, Money.zero(PLN)) + line.net
+        total = Money.sum(revenue.values(), PLN)
+        social, health = self._paid_contributions(period)
+        social_by_rate = _split_proportionally(social, revenue)
+        health_by_rate = _split_proportionally(health, revenue)
+
+        tax = Money.zero(PLN)
+        parts: list[ObligationPart] = []
+        for rate in sorted(revenue, reverse=True):
+            base = revenue[rate] - social_by_rate[rate] - health_by_rate[rate]
+            if base.amount < 0:
+                base = Money.zero(PLN)
+            if rules.round_income_base:
+                base = Money(base.amount.quantize(Decimal(1), ROUND_HALF_UP), PLN)
+            part = (base * rate / 100).rounded(2)
+            tax += part
+            parts.append(ObligationPart(f"Ryczałt {rate.normalize():f}% od {base}", part))
+        if total.is_zero():
+            return Money.zero(PLN), ()
+        return tax.rounded(0 if rules.round_income_tax else 2), tuple(parts)
+
+    def _paid_contributions(self, period: Period) -> tuple[Money, Money]:
+        """Social and health contributions that reduce this month's revenue."""
+        zero = Money.zero(PLN)
+        if not self.rules.deduct_previous_month_zus:
+            return zero, zero
+        entry = zus_entry_for(self.rules, period.previous)
+        if entry is None:
+            return zero, zero
+        health = entry.health * self.rules.health_deduction_percent / 100
+        return entry.social, health.rounded(2)
+
+
+def _split_proportionally(amount: Money, weights: Mapping[Decimal, Money]) -> dict[Decimal, Money]:
+    """Share ``amount`` between the rates by revenue; grosze left over go to the largest rate."""
+    total = Money.sum(weights.values(), PLN)
+    zero = Money.zero(PLN)
+    if amount.is_zero() or total.amount <= 0:
+        return dict.fromkeys(weights, zero)
+    shares = {rate: (amount * (w.amount / total.amount)).rounded(2) for rate, w in weights.items()}
+    largest = max(weights, key=lambda r: weights[r].amount)
+    shares[largest] += amount - Money.sum(shares.values(), PLN)
+    return shares
