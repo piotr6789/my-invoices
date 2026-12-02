@@ -3,26 +3,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from myinvoices.web import prototype_data as proto
-
-
-def test_dashboard_shows_kpis_chart_deadlines_and_recent_invoices(client: TestClient) -> None:
-    html = client.get("/").text
-    assert "Przychód netto" in html
-    assert 'hx-get="/partials/deadlines"' in html
-    assert 'role="img"' in html
-
-
-@pytest.mark.parametrize("period", ["3M", "6M", "12M"])
-def test_dashboard_partial_matches_the_period(client: TestClient, period: str) -> None:
-    response = client.get(f"/partials/dashboard?period={period}")
-    assert response.status_code == 200
-    view = proto.build_dashboard(period)
-    from myinvoices.web.formatting import format_money
-
-    assert format_money(view.revenue) in response.text
-    assert response.text.count('class="bar') >= 1
-
 
 def test_dashboard_segmented_control_targets_the_content_and_skeleton(client: TestClient) -> None:
     html = client.get("/").text

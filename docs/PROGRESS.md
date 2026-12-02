@@ -73,3 +73,4 @@
 - VAT surplus (owner decision 2026-12-02): when input VAT exceeds output VAT the month screen shows a warning (no carry-over, 0 to pay); the owner decides with the accountant when it ever happens.
 - Historical invoices: KSeF state `imported` marks invoices brought in from the previous system. They count in months and reports but cannot be sent to KSeF (guard in `KsefSendService`, no send button).
 - Invoice lines may have a negative unit price (discounts, as on the historical invoices); the live totals preview now includes them.
+- Dashboard (owner 2026-12-02): now reads the real database through `DashboardService` (the prototype data module is gone); the default period is "Rok" (current calendar year), 3M and 6M are the last months. Found after the historical import because the dashboard still showed the Phase 1 sample data.
