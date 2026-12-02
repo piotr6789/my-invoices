@@ -213,6 +213,29 @@ def test_vat_deduction_can_be_set_per_invoice_per_seller_and_by_default(
     assert vat7.amount == pln("4370")  # 4 519,50 - 100 - 50 - 0 = 4 369,50 rounded
 
 
+def test_a_calibrated_month_with_the_real_rule_set_matches_the_expected_vat7(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    """Synthetic look-alike of a month reconciled with the inFakt purchase register.
+
+    Seller rules: leasing 50%, fuel 50%, internet/telephone 100%, sports card 0%, others 100%.
+    Half of an odd-grosz VAT rounds half-up (326,11 / 2 = 163,055 -> 163,06).
+    """
+    october(db_session, world)
+    for seller, percent in (("5000000001", 50), ("5000000002", 50), ("5000000005", 0)):
+        DeductionRuleRepository(db_session).set(seller, Decimal(percent), "")
+    add_cost(db_session, ksef="L1", day="2026-10-04", vat="326.11", seller_nip="5000000001")
+    add_cost(db_session, ksef="I1", day="2026-10-06", vat="16.00", seller_nip="5000000003")
+    add_cost(db_session, ksef="T1", day="2026-10-21", vat="24.00", seller_nip="5000000004")
+    add_cost(db_session, ksef="S1", day="2026-10-08", vat="25.00", seller_nip="5000000005")
+    add_cost(db_session, ksef="B1", day="2026-10-15", vat="60.00", seller_nip="5000000006")
+    service = MonthService(db_session, clock)
+    service.complete(OCT)
+    vat7 = next(o for o in service.book(OCT).revision.obligations if o.kind is ObligationKind.VAT7)
+    # 4 519,50 - (163,06 + 16,00 + 24,00 + 0,00 + 60,00) = 4 256,44 -> 4 256
+    assert vat7.amount == pln("4256")
+
+
 def test_changing_a_deduction_after_booking_asks_for_a_new_revision(
     db_session: Session, world: dict[str, int]
 ) -> None:
