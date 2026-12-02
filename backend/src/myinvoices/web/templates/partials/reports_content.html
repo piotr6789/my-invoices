@@ -1,4 +1,4 @@
-{% from "components/ui.html" import kpi, label_pill %}
+{% from "components/ui.html" import kpi, label_pill, progress %}
 {% from "components/charts.html" import donut_chart, bar_chart %}
 {% set t = totals %}
 <div class="screen">
@@ -32,6 +32,23 @@
       {% endcall %}
     </section>
   </div>
+
+  {% if threshold %}
+  {% set th = threshold %}
+  <section class="card card--form" aria-labelledby="h-r-threshold">
+    <div class="card-head"><h2 id="h-r-threshold">Próg składki zdrowotnej</h2>{{ label_pill("Szacunek") }}</div>
+    <p>Przychód od początku {{ year }}: <strong class="num">{{ th.revenue|money }}</strong>. Obecnie {{ th.bracket.name }} próg, składka zdrowotna {{ th.bracket.monthly|money }} miesięcznie.</p>
+    {% if th.in_top_bracket %}
+    <p class="muted">Przekroczyłeś ostatni próg. Różnicę za wcześniejsze miesiące rozliczysz z ZUS po zakończeniu roku, kwotę podaje eZUS.</p>
+    {% else %}
+    {{ progress(th.progress, 1, "Postęp do kolejnego progu składki zdrowotnej") }}
+    <p class="muted">{{ th.progress }}% drogi do {{ th.next_bracket.name }} progu ({{ th.threshold|money }}). Zostało <strong class="num">{{ th.remaining|money }}</strong>.
+      Po przekroczeniu składka rośnie o {{ th.monthly_difference|money }} miesięcznie do {{ th.next_bracket.monthly|money }}.
+      {% if th.crossing %}Przy obecnym tempie próg zostanie przekroczony w {{ th.crossing.label_pl }}.{% else %}Przy obecnym tempie próg nie zostanie przekroczony w tym roku.{% endif %}</p>
+    {% endif %}
+    <p class="muted">Rozliczenie roczne składki zdrowotnej jest w ZUS po zakończeniu roku (zgodnie z księgową: kwiecień). Kwoty progów{{ "" if th.verified else " (poza II i III) są wyliczone, nie potwierdzone" }}; źródłem prawdy jest eZUS.</p>
+  </section>
+  {% endif %}
 
   <section class="card" aria-labelledby="h-r-table">
     <div class="card-head"><h2 id="h-r-table">{{ "Miesiąc po miesiącu" if view == "year" else "Podsumowanie miesiąca" }}</h2></div>

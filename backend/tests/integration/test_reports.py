@@ -205,3 +205,15 @@ def test_csv_export_has_a_bom_semicolons_and_a_totals_row(seeded_client: TestCli
 def test_reports_validate_their_query(client: TestClient) -> None:
     assert client.get("/reports?year=1800").status_code == 422
     assert client.get("/reports?period=x").status_code == 422
+
+
+def test_the_yearly_report_shows_the_health_contribution_threshold(client: TestClient) -> None:
+    page = client.get("/reports?view=year&year=2026").text
+    assert "Próg składki zdrowotnej" in page
+    assert "drogi do II progu" in page  # an empty year starts in the first bracket
+    assert 'role="progressbar"' in page
+
+
+def test_years_without_bracket_rules_show_no_threshold_card(client: TestClient) -> None:
+    assert "Próg składki zdrowotnej" not in client.get("/reports?view=year&year=2024").text
+    assert "Próg składki zdrowotnej" not in client.get("/reports?view=month").text

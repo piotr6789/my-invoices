@@ -47,8 +47,8 @@
 </div>
 {%- endmacro %}
 
-{% macro progress(percent, tone=1) -%}
-<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round|int }}">
+{% macro progress(percent, tone=1, label="Postęp") -%}
+<div class="progress" role="progressbar" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round|int }}">
   <span style="--value: {{ percent }}%; --tone: var(--s{{ tone }})"></span>
 </div>
 {%- endmacro %}
