@@ -169,6 +169,20 @@ KSeF. Use the inFakt comparison on the month screen as the working tool.
 - [ ] Compare several real months against inFakt, then mark the rules `verified` in `docs/03-calculations.md`
 - [ ] Lump-sum revenue threshold tracker for contribution brackets (carried over from Phase 6)
 - [ ] Add regression tests for every rule changed
+- [ ] Engine gaps found while planning (2026-12-02): ryczałt base reductions (paid social contributions and
+      part of the health contribution), health contribution by yearly-revenue bracket with the annual
+      settlement, Labour Fund, ZUS variant changing within a year, VAT surplus carried to the next month,
+      cost deduction percentages per category (50% mixed-use), correction invoices (korekty) in the month
+      they belong to, revenue recognition date (issue, sale or payment), historical invoice import
+- [ ] Ground truth: a folder of the owner's past invoices, registers and filed declarations; the engine must
+      reproduce every month to the grosz (golden tests on synthetic look-alikes, real data stays in `data/`)
+
+## Phase 11 — Tax-change watcher (owner idea, after calibration)
+An agent behind a button: reads current tax and social-security news, analyses the owner's documents
+and tells whether the tax treatment changed (rates, thresholds, deadlines, ZUS rules). Needs: a source
+list with citations, the owner's profile, no personal data sent anywhere except to the model provider the
+owner approves, and every suggestion marked as advice to confirm, never applied automatically.
+- [ ] Design (ADR): sources, what is sent where, how a rule change becomes a reviewed config change
 
 ---
 
