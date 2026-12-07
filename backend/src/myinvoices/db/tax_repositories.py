@@ -14,6 +14,7 @@ from myinvoices.db.models import (
     BookingRevisionRow,
     ContributionPaymentRow,
     DeductionRuleRow,
+    JpkProfileRow,
     MonthStateRow,
     ObligationPaymentRow,
     PayeeAccountRow,
@@ -151,6 +152,21 @@ class PayeeAccountRepository:
             return
         row = row or PayeeAccountRow(kind=kind.value)
         row.account = account.strip()
+        self.session.add(row)
+        self.session.flush()
+
+
+class JpkProfileRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def get(self) -> dict[str, str]:
+        row = self.session.get(JpkProfileRow, 1)
+        return {} if row is None else {str(k): str(v) for k, v in json.loads(row.data).items()}
+
+    def save(self, values: dict[str, str]) -> None:
+        row = self.session.get(JpkProfileRow, 1) or JpkProfileRow(id=1)
+        row.data = json.dumps(values, ensure_ascii=False)
         self.session.add(row)
         self.session.flush()
 

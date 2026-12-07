@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Pliki JPK</h1>
+    <p>Pobierasz plik tutaj, a wysyłasz i podpisujesz go sam w narzędziu Ministerstwa Finansów</p>
+  </div>
+  <nav class="filters" aria-label="Wybór miesiąca">
+    <a class="btn" href="/jpk?period={{ '%d-%02d'|format(period.previous.year, period.previous.month) }}" aria-label="Poprzedni miesiąc">←</a>
+    <a class="btn" href="/jpk?period={{ '%d-%02d'|format(period.next.year, period.next.month) }}" aria-label="Następny miesiąc">→</a>
+  </nav>
+</header>
+
+{% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<div class="screen">
+  <section class="card" aria-labelledby="h-v7m">
+    <h2 id="h-v7m" class="card-head">JPK_V7M: VAT za {{ period.label_pl }}</h2>
+    <p class="muted">Co miesiąc, do 25. dnia następnego miesiąca.</p>
+    {% if summary %}
+    <dl class="obligation-meta">
+      <div><dt>VAT należny</dt><dd class="num">{{ summary.output_tax }} zł</dd></div>
+      <div><dt>VAT do odliczenia</dt><dd class="num">{{ summary.input_tax }} zł</dd></div>
+      <div><dt>{{ "Nadwyżka do przeniesienia" if summary.surplus else "Do zapłaty" }}</dt><dd class="num">{{ summary.surplus or summary.to_pay }} zł</dd></div>
+    </dl>
+    {% else %}<p class="muted">{{ summary_problem }}</p>{% endif %}
+    <div class="actions">
+      <a class="btn btn--primary" href="/jpk/v7m.xml?period={{ period_key }}" download>Pobierz JPK_V7M</a>
+      <a class="btn" href="/jpk/v7m.xml?period={{ period_key }}&correction=true" download>Pobierz jako korektę</a>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-ewp">
+    <h2 id="h-ewp" class="card-head">JPK_EWP: ewidencja przychodów za {{ year }}</h2>
+    <p class="muted">Raz w roku, razem z PIT-28, do 30 kwietnia następnego roku.</p>
+    <div class="actions"><a class="btn" href="/jpk/ewp.xml?year={{ year }}" download>Pobierz JPK_EWP</a></div>
+  </section>
+
+  <section class="card card--form" aria-labelledby="h-fa">
+    <h2 id="h-fa" class="card-head">JPK_FA: faktury sprzedaży</h2>
+    <p class="muted">Tylko na żądanie urzędu.</p>
+    <form method="get" action="/jpk/fa.xml">
+      <div class="form-grid">
+        <div class="field"><label for="fa-start">Od miesiąca</label><input id="fa-start" class="input" type="month" name="start" value="{{ year }}-01" required></div>
+        <div class="field"><label for="fa-end">Do miesiąca</label><input id="fa-end" class="input" type="month" name="end" value="{{ period_key }}" required></div>
+      </div>
+      <p><button class="btn" type="submit">Pobierz JPK_FA</button></p>
+    </form>
+  </section>
+
+  <section class="card card--form" aria-labelledby="h-profile">
+    <h2 id="h-profile" class="card-head">Twoje dane do JPK</h2>
+    <p class="muted">Zostają tylko na Twoim komputerze.</p>
+    <form method="post" action="/jpk" autocomplete="off">
+      <div class="form-grid">
+        {% for key, label, required in fields %}
+        <div class="field"><label for="p-{{ key }}">{{ label }}</label><input id="p-{{ key }}" class="input" name="{{ key }}" value="{{ profile.get(key, '') }}" {% if required %}required{% endif %}></div>
+        {% endfor %}
+      </div>
+      <p><button class="btn btn--primary" type="submit">Zapisz</button></p>
+    </form>
+  </section>
+</div>
+{% endblock %}
