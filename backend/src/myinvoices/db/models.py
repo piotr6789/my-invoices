@@ -210,6 +210,15 @@ class ContributionPaymentRow(Base):
     labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
 
 
+class JpkProfileRow(Base):
+    """Singleton row (id = 1): the owner's data the JPK files need, as a JSON object."""
+
+    __tablename__ = "jpk_profile"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[str] = mapped_column(Text)
+
+
 class AnnualContributionRow(Base):
     """Contributions really paid in a calendar year, as the annual tax return needs them."""
 

@@ -80,7 +80,7 @@ files = ["src"]
 
 [[tool.mypy.overrides]]
 # ReportLab, lxml and the font package ship no usable type information.
-module = ["reportlab.*", "font_roboto", "lxml.*", "myinvoices.pdf.*", "myinvoices.integrations.ksef.xsd"]
+module = ["reportlab.*", "font_roboto", "lxml.*", "myinvoices.pdf.*", "myinvoices.integrations.ksef.xsd", "myinvoices.integrations.jpk.*"]
 ignore_missing_imports = true
 disallow_subclassing_any = false
 disallow_untyped_calls = false

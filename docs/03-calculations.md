@@ -74,6 +74,14 @@ books it (owner decision). An invoice's own percentage still wins.
   app does not check: the owner confirms the choice.
 - Not supported yet: cancelling every line, and changing the buyer.
 
+## JPK files (`integrations/jpk`)
+- JPK_V7M(3), JPK_EWP(4) and JPK_FA(4), validated against the vendored official schemas.
+- V7M registers keep grosze; the declaration rounds every field to whole zloty on its own. Purchases
+  enter with net and VAT times the deduction percentage; the received date when it differs.
+- Compared with the accountant's files of two months: identical declarations and documents; one
+  purchase row's net differed by a few grosze (its VAT did not).
+- Not supported: surplus carried over from the previous month, exempt and foreign sales.
+
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
 |---|---|

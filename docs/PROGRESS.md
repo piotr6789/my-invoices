@@ -81,3 +81,4 @@
 - Correcting invoices (`n/KOR/MM/YYYY`, migration 0009): button on the invoice, difference-only accounting, FA(3) `KOR` XML valid against the schema, PDF. Sending stays blocked on PROD.
 - Challenge: migration 0009 passed on empty test databases but failed on real data (SQLite rebuilds a table by dropping it, which trips foreign keys). Migrations now run with foreign keys off and check references before committing; a test upgrades a database with rows.
 - Production sending enabled with a per-invoice confirmation step and double-send guards; UPO download and JPK exports still to do.
+- JPK exports (V7M, EWP, FA) with a page for the owner's data; migration 0010. Filing stays manual by the owner. Next: instant navigation with skeletons.
