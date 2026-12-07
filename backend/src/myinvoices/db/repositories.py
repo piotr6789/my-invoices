@@ -21,7 +21,13 @@ from myinvoices.db.models import (
 )
 from myinvoices.domain.contractor import Contractor, Nip
 from myinvoices.domain.cost_invoice import CostInvoice, VatGroup
-from myinvoices.domain.invoice import Invoice, InvoiceLine, InvoiceStatus, VatMethod
+from myinvoices.domain.invoice import (
+    Correction,
+    Invoice,
+    InvoiceLine,
+    InvoiceStatus,
+    VatMethod,
+)
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.numbering import InvoiceNumber
 from myinvoices.domain.period import Period
@@ -190,7 +196,9 @@ def _line_from_row(row: InvoiceLineRow) -> InvoiceLine:
 
 def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
     number = (
-        InvoiceNumber(row.number_seq, Period(row.number_year, row.number_month))
+        InvoiceNumber(
+            row.number_seq, Period(row.number_year, row.number_month), row.number_kind == "KOR"
+        )
         if row.number_seq is not None and row.number_year and row.number_month
         else None
     )
@@ -213,12 +221,13 @@ def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
         row.issue_date,
         row.sale_date,
         row.payment_term_days,
-        tuple(_line_from_row(line) for line in row.lines),
+        tuple(_line_from_row(line) for line in row.lines if not line.before),
         number=number,
         status=InvoiceStatus(row.status),
         ksef_number=row.ksef_number,
         vat_method=VatMethod(row.vat_method),
         seller=seller,
+        correction=_correction_from_row(row),
     )
     ksef = KsefState(
         row.ksef_state,
@@ -228,6 +237,38 @@ def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
         row.ksef_xml is not None,
     )
     return InvoiceRecord(row.id, row.contractor_id, invoice, row.created_at, row.issued_at, ksef)
+
+
+def _correction_from_row(row: InvoiceRow) -> Correction | None:
+    original = row.corrects
+    if original is None or not row.correction_year or not row.correction_month:
+        return None
+    number = InvoiceNumber(
+        original.number_seq or 1,
+        Period(original.number_year or 1, original.number_month or 1),
+    )
+    return Correction(
+        str(number),
+        original.issue_date,
+        original.ksef_number,
+        row.correction_reason or "",
+        tuple(_line_from_row(line) for line in row.lines if line.before),
+        Period(row.correction_year, row.correction_month),
+    )
+
+
+def _line_row(position: int, ln: InvoiceLine, *, before: bool) -> InvoiceLineRow:
+    return InvoiceLineRow(
+        position=position,
+        name=ln.name,
+        quantity=ln.quantity,
+        unit=ln.unit,
+        unit_net=ln.unit_net.amount,
+        vat_label=ln.vat_rate.label,
+        vat_percent=ln.vat_rate.percent,
+        income_tax_rate=ln.income_tax_rate,
+        before=before,
+    )
 
 
 def _apply(row: InvoiceRow, invoice: Invoice) -> None:
@@ -240,6 +281,11 @@ def _apply(row: InvoiceRow, invoice: Invoice) -> None:
     row.number_seq = invoice.number.sequence if invoice.number else None
     row.number_month = invoice.number.period.month if invoice.number else None
     row.number_year = invoice.number.period.year if invoice.number else None
+    row.number_kind = "KOR" if invoice.number and invoice.number.correction else ""
+    correction = invoice.correction
+    row.correction_reason = correction.reason if correction else None
+    row.correction_year = correction.accounting.year if correction else None
+    row.correction_month = correction.accounting.month if correction else None
     row.buyer_name = invoice.contractor.name
     row.buyer_nip = invoice.contractor.nip.digits
     row.buyer_address = invoice.contractor.address
@@ -251,19 +297,9 @@ def _apply(row: InvoiceRow, invoice: Invoice) -> None:
     row.seller_bank_name = seller.bank_name if seller else None
     row.seller_swift = seller.swift if seller else None
     row.seller_bank_account = seller.bank_account if seller else None
-    row.lines = [
-        InvoiceLineRow(
-            position=i,
-            name=ln.name,
-            quantity=ln.quantity,
-            unit=ln.unit,
-            unit_net=ln.unit_net.amount,
-            vat_label=ln.vat_rate.label,
-            vat_percent=ln.vat_rate.percent,
-            income_tax_rate=ln.income_tax_rate,
-        )
-        for i, ln in enumerate(invoice.lines)
-    ]
+    before = correction.before if correction else ()
+    row.lines = [_line_row(i, ln, before=False) for i, ln in enumerate(invoice.lines)]
+    row.lines += [_line_row(i, ln, before=True) for i, ln in enumerate(before)]
 
 
 class InvoiceRepository:
@@ -278,6 +314,27 @@ class InvoiceRepository:
         self.session.add(row)
         self.session.flush()
         return _invoice_from_row(row)
+
+    def add_correction_draft(
+        self, original_id: int, contractor_id: int, invoice: Invoice, now: datetime
+    ) -> InvoiceRecord:
+        original = self.session.get(InvoiceRow, original_id)
+        if original is None:
+            raise RepositoryError(f"no invoice {original_id}")
+        row = InvoiceRow(contractor_id=contractor_id, created_at=now, corrects=original)
+        _apply(row, invoice)
+        self.session.add(row)
+        self.session.flush()
+        return _invoice_from_row(row)
+
+    def corrections_of(self, original_id: int) -> list[InvoiceRecord]:
+        """Corrections of an invoice, oldest first."""
+        query = select(InvoiceRow).where(InvoiceRow.corrects_id == original_id)
+        return [_invoice_from_row(r) for r in self.session.scalars(query.order_by(InvoiceRow.id))]
+
+    def original_id(self, invoice_id: int) -> int | None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        return None if row is None else row.corrects_id
 
     def get(self, invoice_id: int) -> InvoiceRecord | None:
         row = self.session.get(InvoiceRow, invoice_id)
@@ -337,7 +394,9 @@ class InvoiceRepository:
     def issued_numbers(self) -> list[InvoiceNumber]:
         rows = self.session.scalars(select(InvoiceRow).where(InvoiceRow.number_seq.is_not(None)))
         return [
-            InvoiceNumber(r.number_seq, Period(r.number_year, r.number_month))
+            InvoiceNumber(
+                r.number_seq, Period(r.number_year, r.number_month), r.number_kind == "KOR"
+            )
             for r in rows
             if r.number_seq and r.number_year and r.number_month
         ]
@@ -380,7 +439,7 @@ class InvoiceRepository:
         """The most recent invoice of a contractor: the source for "copy last month"."""
         row = self.session.scalar(
             select(InvoiceRow)
-            .where(InvoiceRow.contractor_id == contractor_id)
+            .where(InvoiceRow.contractor_id == contractor_id, InvoiceRow.corrects_id.is_(None))
             .order_by(InvoiceRow.issue_date.desc(), InvoiceRow.id.desc())
             .limit(1)
         )

@@ -6,7 +6,16 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Date,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from myinvoices.db.base import Base, DecimalText, UtcDateTime
@@ -41,7 +50,9 @@ class ContractorRow(Base):
 class InvoiceRow(Base):
     __tablename__ = "invoices"
     __table_args__ = (
-        UniqueConstraint("number_year", "number_month", "number_seq", name="uq_invoices_number"),
+        UniqueConstraint(
+            "number_year", "number_month", "number_seq", "number_kind", name="uq_invoices_number"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -50,6 +61,14 @@ class InvoiceRow(Base):
     number_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     number_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     number_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    number_kind: Mapped[str] = mapped_column(String(3), default="", server_default="")
+    # set on correcting invoices only
+    corrects_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", name="fk_invoices_corrects_id_invoices"), nullable=True
+    )
+    correction_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    correction_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    correction_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     issue_date: Mapped[date] = mapped_column(Date, index=True)
     sale_date: Mapped[date] = mapped_column(Date)
     payment_term_days: Mapped[int] = mapped_column(Integer)
@@ -82,6 +101,7 @@ class InvoiceRow(Base):
         cascade="all, delete-orphan",
         order_by="InvoiceLineRow.position",
     )
+    corrects: Mapped[InvoiceRow | None] = relationship(remote_side=[id])  # noqa: A003 - the column above
 
 
 class InvoiceLineRow(Base):
@@ -98,6 +118,8 @@ class InvoiceLineRow(Base):
     vat_percent: Mapped[Decimal] = mapped_column(DecimalText(10))
     # Lump-sum income tax rate of the line in percent; NULL = the rate from the tax rules.
     income_tax_rate: Mapped[Decimal | None] = mapped_column(DecimalText(10), nullable=True)
+    # True for the "before" lines of a correcting invoice
+    before: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     invoice: Mapped[InvoiceRow] = relationship(back_populates="lines")
 

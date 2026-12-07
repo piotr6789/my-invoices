@@ -232,13 +232,8 @@ class LumpSumTaxEngine:
         rules = self.rules
         revenue: dict[Decimal, Money] = {}
         for invoice in invoices:
-            for line in invoice.lines:
-                rate = (
-                    line.income_tax_rate
-                    if line.income_tax_rate is not None
-                    else (rules.income_tax_rate)
-                )
-                revenue[rate] = revenue.get(rate, Money.zero(PLN)) + line.net
+            for rate, net in invoice.revenue_by_rate(rules.income_tax_rate).items():
+                revenue[rate] = revenue.get(rate, Money.zero(PLN)) + net
         total = Money.sum(revenue.values(), PLN)
         social, health = self._paid_contributions(period)
         social_by_rate = _split_proportionally(social, revenue)
