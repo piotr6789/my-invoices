@@ -82,3 +82,5 @@
 - Challenge: migration 0009 passed on empty test databases but failed on real data (SQLite rebuilds a table by dropping it, which trips foreign keys). Migrations now run with foreign keys off and check references before committing; a test upgrades a database with rows.
 - Production sending enabled with a per-invoice confirmation step and double-send guards; UPO download and JPK exports still to do.
 - JPK exports (V7M, EWP, FA) with a page for the owner's data; migration 0010. Filing stays manual by the owner. Next: instant navigation with skeletons.
+- Instant navigation (`js/nav.js`): a skeleton at once, only the page area replaced; links still work without JS.
+- Challenge: reports, dashboard and annual settlement took 1.5-2 s because every month reloaded all invoices, one query per invoice for its lines. A per-month query with bulk loading made them about five times faster.
