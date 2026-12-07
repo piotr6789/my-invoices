@@ -75,3 +75,4 @@
 - Invoice lines may have a negative unit price (discounts, as on the historical invoices); the live totals preview now includes them.
 - Dashboard (owner 2026-12-02): now reads the real database through `DashboardService` (the prototype data module is gone); the default period is "Rok" (current calendar year), 3M and 6M are the last months. Found after the historical import because the dashboard still showed the Phase 1 sample data.
 - Due dates now skip Polish public holidays, and VAT-7 rounds output and input VAT to whole złoty separately, as the filed JPK_V7M files do (found by comparing October and November 2026).
+- KSeF certificate login (XAdES) added and verified read-only on PROD; production now fetches cost invoices with it. Sending to PROD remains refused by the client factory (owner, 2026-12-07: never send test invoices, they reach real companies).

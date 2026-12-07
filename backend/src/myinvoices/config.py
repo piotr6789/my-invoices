@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     ksef_token: SecretStr | None = Field(
         default=None, description="KSeF token; only ever in the local .env, never logged"
     )
+    ksef_cert_file: str | None = Field(
+        default=None, description="KSeF certificate (.crt), relative to the data directory"
+    )
+    ksef_key_file: str | None = Field(
+        default=None, description="Its encrypted private key, relative to the data directory"
+    )
+    ksef_key_password: SecretStr | None = Field(
+        default=None, description="Password of the private key; only in the local .env"
+    )
     ksef_nip: str | None = Field(default=None, description="NIP used as the KSeF context")
     ksef_allow_send: bool = Field(
         default=False,
