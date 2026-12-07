@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from myinvoices.db.repositories import InvoiceRecord, InvoiceRepository
@@ -305,6 +305,28 @@ async def invoice_update(
     if _invoicing(request, session).get(invoice_id) is None:
         return _not_found(request)
     return await _save(request, session, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/correct", response_model=None)
+def invoice_correct(
+    request: Request,
+    session: DbSession,
+    today: Today,
+    invoice_id: int,
+    reason: Annotated[str, Form()] = "",
+    kind: Annotated[str, Form(pattern="^(mistake|change)$")] = "mistake",
+) -> HTMLResponse | RedirectResponse:
+    service = _invoicing(request, session)
+    record = service.get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        draft = service.start_correction(invoice_id, reason, mistake=kind == "mistake", today=today)
+    except ServiceError as error:
+        session.rollback()
+        return _detail(request, record, error.messages, status_code=400)
+    session.commit()
+    return _redirect(f"/invoices/{draft.id}", "draft_saved")
 
 
 @router.post("/invoices/{invoice_id}/ksef/send", response_model=None)

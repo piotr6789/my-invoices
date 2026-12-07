@@ -140,9 +140,22 @@ def render_invoice_pdf(invoice: Invoice, *, qr_payload: str | None = None) -> by
 
     # -- header ----------------------------------------------------------------------------------
     title = [
-        Paragraph("FAKTURA", _style("t1", 9, True, color=ACCENT)),
+        Paragraph(
+            "FAKTURA KORYGUJĄCA" if invoice.correction else "FAKTURA",
+            _style("t1", 9, True, color=ACCENT),
+        ),
         Paragraph(f"Nr {_text(str(invoice.number))}", _style("t2", 20, True)),
     ]
+    if invoice.correction:
+        fix = invoice.correction
+        title.append(
+            Paragraph(
+                f"Do faktury {_text(fix.original_number)} z {format_date(fix.original_issue_date)}"
+                + (f" (KSeF {_text(fix.original_ksef_number)})" if fix.original_ksef_number else "")
+                + f"<br/>Przyczyna: {_text(fix.reason)}",
+                _style("t4", 8, color=MUTED),
+            )
+        )
     if invoice.ksef_number:
         title.append(
             Paragraph(f"Nr KSeF: {_text(invoice.ksef_number)}", _style("t3", 8, color=MUTED))
@@ -233,12 +246,17 @@ def render_invoice_pdf(invoice: Invoice, *, qr_payload: str | None = None) -> by
     rows: list[list[object]] = [
         [Paragraph(h, head_right if i in numeric else head_style) for i, h in enumerate(head)]
     ]
-    for index, line in enumerate(invoice.lines, start=1):
+    listed = [(i, ln, "") for i, ln in enumerate(invoice.lines, start=1)]
+    if invoice.correction:
+        listed = [
+            (i, ln, "Przed korektą: ") for i, ln in enumerate(invoice.correction.before, start=1)
+        ] + [(i, ln, "Po korekcie: ") for i, ln in enumerate(invoice.lines, start=1)]
+    for index, line, state in listed:
         quantity = line.quantity
         rows.append(
             [
                 Paragraph(str(index), _style("tl", 8.5)),
-                Paragraph(_text(line.name), _style("tn", 8.5)),
+                Paragraph(state + _text(line.name), _style("tn", 8.5)),
                 Paragraph(
                     format_number(quantity, 0 if quantity == quantity.to_integral_value() else 2),
                     right,
@@ -311,7 +329,10 @@ def render_invoice_pdf(invoice: Invoice, *, qr_payload: str | None = None) -> by
     due = Table(
         [
             [
-                Paragraph("Razem do zapłaty", _style("du1", 9, color=MUTED)),
+                Paragraph(
+                    "Różnica do zapłaty" if invoice.correction else "Razem do zapłaty",
+                    _style("du1", 9, color=MUTED),
+                ),
                 Paragraph(_money(totals.gross), _style("du2", 15, True, alignment=2)),
             ]
         ],

@@ -139,14 +139,14 @@ class ReportService:
         for period in periods:
             for record in self.months.overview(period).invoices:
                 invoice = record.invoice
-                hourly = [line for line in invoice.lines if line.unit.lower().startswith("godz")]
-                grouped[invoice.contractor.name].append(
-                    (
-                        invoice.totals.net,
-                        sum((line.quantity for line in hourly), Decimal(0)),
-                        _sum([line.net for line in hourly]),
-                    )
-                )
+                hours, hourly_net = Decimal(0), ZERO
+                before = invoice.correction.before if invoice.correction else ()
+                for sign, lines in ((1, invoice.lines), (-1, before)):
+                    for line in lines:
+                        if line.unit.lower().startswith("godz"):
+                            hours += sign * line.quantity
+                            hourly_net += line.net if sign > 0 else -line.net
+                grouped[invoice.contractor.name].append((invoice.totals.net, hours, hourly_net))
         result = []
         for name, rows in grouped.items():
             hours = sum((h for _, h, _ in rows), Decimal(0))

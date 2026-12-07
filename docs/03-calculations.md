@@ -66,6 +66,14 @@ books it (owner decision). An invoice's own percentage still wins.
 - Paid contributions can be entered per year, because the monthly history may mirror an earlier
   bookkeeper's deductions rather than the actual payments.
 
+## Correcting invoices (`unverified`)
+- Numbered `n/KOR/MM/YYYY` by their issue month. They hold the lines before and after; every total,
+  the lump-sum revenue and the reports count only the difference.
+- A mistake on the original counts in the original's month (FA(3) `TypKorekty` 1), a later change in
+  the correction's issue month (`TypKorekty` 2). VAT timing for decreases has further conditions the
+  app does not check: the owner confirms the choice.
+- Not supported yet: cancelling every line, and changing the buyer.
+
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
 |---|---|

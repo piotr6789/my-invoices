@@ -3,8 +3,13 @@
 {% block content %}
 <header class="page-header">
   <div>
+    {% if record and record.invoice.correction %}
+    <h1>Korekta faktury {{ record.invoice.correction.original_number }}</h1>
+    <p>Popraw pozycje tak, jak powinny wyglądać. Przyczyna: {{ record.invoice.correction.reason }}</p>
+    {% else %}
     <h1>{{ "Edycja faktury" if record else "Nowa faktura" }}</h1>
     <p>Dane nabywcy są zapamiętane, zmieniasz tylko godziny i pozycje</p>
+    {% endif %}
   </div>
   {{ status_pill("draft") }}
 </header>

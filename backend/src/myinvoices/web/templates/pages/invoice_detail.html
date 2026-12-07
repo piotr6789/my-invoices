@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Faktura {{ invoice.number }}</h1>
+    <h1>{{ "Faktura korygująca" if invoice.correction else "Faktura" }} {{ invoice.number }}</h1>
     <p>Wystawiona {{ invoice.issue_date|date }} · termin płatności {{ invoice.due_date|date }}</p>
   </div>
   <div class="filters">
@@ -16,6 +16,13 @@
 {% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
 <div class="screen">
+  {% if invoice.correction %}
+  <section class="card" aria-labelledby="h-correction">
+    <h2 id="h-correction" class="card-head">Korekta faktury {{ invoice.correction.original_number }}</h2>
+    <p>{{ invoice.correction.reason }}</p>
+    <p class="muted">Rozliczana w miesiącu {{ "%02d.%d"|format(invoice.correction.accounting.month, invoice.correction.accounting.year) }}. Poniżej stan po korekcie, a kwoty w podsumowaniu to różnica.</p>
+  </section>
+  {% endif %}
   <section class="card" aria-labelledby="h-ksef">
     <div class="card-head">
       <h2 id="h-ksef">KSeF</h2>
@@ -76,6 +83,21 @@
     </div>
     {% include "partials/invoice_totals.html" %}
     <p class="muted">Słownie: {{ invoice.total_in_words }}</p>
+  </section>
+
+  <section class="card card--form" aria-labelledby="h-correct">
+    <h2 id="h-correct" class="card-head">Koryguj</h2>
+    <p class="muted">Wystawionej faktury nie można zmienić. Błąd naprawia faktura korygująca.</p>
+    <form method="post" action="/invoices/{{ record.id }}/correct" autocomplete="off">
+      <div class="form-grid">
+        <div class="field"><label for="c-reason">Przyczyna korekty</label><input id="c-reason" class="input" name="reason" maxlength="300" required></div>
+        <div class="field"><label for="c-kind">Rodzaj</label><select id="c-kind" class="input" name="kind">
+          <option value="mistake">Błąd na fakturze (miesiąc oryginału)</option>
+          <option value="change">Zmiana po wystawieniu, np. rabat (bieżący miesiąc)</option>
+        </select></div>
+      </div>
+      <p><button type="submit" class="btn">Utwórz korektę</button></p>
+    </form>
   </section>
 </div>
 {% endblock %}

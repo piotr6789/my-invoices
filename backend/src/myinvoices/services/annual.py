@@ -51,10 +51,7 @@ class AnnualService:
         for month in range(1, 13):
             for record in self.months.overview(Period(year, month)).invoices:
                 invoice = record.invoice
-                by_rate: dict[Decimal, Money] = {}
-                for line in invoice.lines:
-                    rate = line.income_tax_rate if line.income_tax_rate is not None else default
-                    by_rate[rate] = by_rate.get(rate, Money.zero(PLN)) + line.net
+                by_rate = invoice.revenue_by_rate(default)
                 entries += [
                     LedgerEntry(
                         invoice.sale_date,

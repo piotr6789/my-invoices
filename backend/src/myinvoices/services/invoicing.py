@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -19,6 +19,7 @@ from myinvoices.db.repositories import (
 )
 from myinvoices.domain.invoice import (
     DEFAULT_VAT_METHOD,
+    Correction,
     Invoice,
     InvoiceError,
     InvoiceLine,
@@ -122,12 +123,64 @@ class InvoicingService:
             seller=self.sellers.get(),
         )
 
+    def start_correction(
+        self, invoice_id: int, reason: str, *, mistake: bool, today: date
+    ) -> InvoiceRecord:
+        """A draft correcting an issued invoice, prefilled with its current lines.
+
+        A mistake on the original counts in the original's month, a later change (such as a
+        discount) in the month the correction is issued.
+        """
+        record = self.invoices.get(invoice_id)
+        if record is None:
+            raise ServiceError("Nie znaleziono faktury")
+        original_id = self.invoices.original_id(invoice_id) or invoice_id
+        original = self.invoices.get(original_id)
+        if original is None or not original.invoice.is_issued:
+            raise ServiceError("Korygować można tylko wystawioną fakturę")
+        earlier = self.invoices.corrections_of(original_id)
+        if any(not c.invoice.is_issued for c in earlier):
+            raise ServiceError("Ta faktura ma już szkic korekty")
+        if not reason.strip():
+            raise ServiceError("Podaj przyczynę korekty")
+        source = (earlier[-1] if earlier else original).invoice
+        first = original.invoice
+        correction = Correction(
+            str(first.number),
+            first.issue_date,
+            first.ksef_number,
+            reason.strip()[:300],
+            source.lines,
+            first.period if mistake else Period.of(today),
+        )
+        draft = Invoice(
+            source.contractor,
+            today,
+            first.sale_date,
+            first.payment_term_days,
+            source.lines,
+            vat_method=first.vat_method,
+            seller=self.sellers.get(),
+            correction=correction,
+        )
+        return self.invoices.add_correction_draft(
+            original_id, original.contractor_id, draft, self.clock()
+        )
+
     def create_draft(self, data: InvoiceInput) -> InvoiceRecord:
         invoice = self._build(data)
         return self.invoices.add_draft(data.contractor_id, invoice, self.clock())
 
     def update_draft(self, invoice_id: int, data: InvoiceInput) -> InvoiceRecord:
         invoice = self._build(data)
+        record = self.invoices.get(invoice_id)
+        if record is not None and record.invoice.correction is not None:
+            # the buyer of a correction is the buyer of the corrected invoice
+            invoice = replace(
+                invoice,
+                contractor=record.invoice.contractor,
+                correction=record.invoice.correction,
+            )
         try:
             return self.invoices.update_draft(invoice_id, invoice)
         except RepositoryError as error:
@@ -161,8 +214,15 @@ class InvoicingService:
             record.invoice.lines,
             vat_method=record.invoice.vat_method,
             seller=seller,
+            correction=record.invoice.correction,
         )
-        number = next_number(self.invoices.issued_numbers(), fresh.period)
+        if fresh.correction is not None:
+            fresh = replace(fresh, contractor=record.invoice.contractor)
+        number = next_number(
+            self.invoices.issued_numbers(),
+            Period.of(fresh.issue_date),
+            correction=fresh.correction is not None,
+        )
         try:
             issued = fresh.issue(number)
         except InvoiceError as error:
@@ -191,6 +251,7 @@ _TRANSLATIONS = {
     "line name is required": "podaj nazwę",
     "quantity must be positive": "ilość musi być większa od zera",
     "cannot issue an invoice without lines": "faktura nie ma pozycji",
+    "the correction changes nothing": "Korekta nic nie zmienia: popraw pozycje",
 }
 
 

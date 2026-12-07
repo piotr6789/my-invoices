@@ -78,3 +78,5 @@
 - KSeF certificate login (XAdES) added and verified read-only on PROD; production now fetches cost invoices with it. Sending to PROD remains refused by the client factory (owner, 2026-12-07: never send test invoices, they reach real companies).
 - Seller deduction rules can leave named invoice lines out (migration 0007), matching how inFakt books the telephone bill.
 - Annual settlement page (PIT-28 figures, health contribution settlement, revenue ledger CSV; migration 0008). JPK_EWP export still to do. ZUS DRA stays a monthly duty (biznes.gov.pl).
+- Correcting invoices (`n/KOR/MM/YYYY`, migration 0009): button on the invoice, difference-only accounting, FA(3) `KOR` XML valid against the schema, PDF. Sending stays blocked on PROD.
+- Challenge: migration 0009 passed on empty test databases but failed on real data (SQLite rebuilds a table by dropping it, which trips foreign keys). Migrations now run with foreign keys off and check references before committing; a test upgrades a database with rows.
