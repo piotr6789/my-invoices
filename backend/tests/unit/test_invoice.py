@@ -132,7 +132,6 @@ def test_empty_invoice_has_zero_totals() -> None:
     ("kwargs", "message"),
     [
         ({"name": " "}, "name"),
-        ({"qty": "0"}, "positive"),
         ({"qty": "-1"}, "positive"),
     ],
 )
@@ -140,6 +139,10 @@ def test_invalid_lines_are_rejected(kwargs: dict[str, str], message: str) -> Non
     values = {"name": "x", "qty": "1", "price": "1"} | kwargs
     with pytest.raises(ValueError, match=message):
         line(values["qty"], values["price"], name=values["name"])
+
+
+def test_a_line_may_be_zeroed_by_a_correction() -> None:
+    assert line("0", "1").net.is_zero()
 
 
 def test_line_quantity_must_be_decimal() -> None:

@@ -370,3 +370,10 @@ class HttpKsefClient:
                 SubmissionState.REJECTED, reason=str(status.get("description", ""))[:300]
             )
         return SubmissionStatus(SubmissionState.PENDING)
+
+    def get_upo(self, reference: str) -> bytes:
+        session_ref, _, invoice_ref = reference.partition("/")
+        response = self._authorized("GET", f"/sessions/{session_ref}/invoices/{invoice_ref}/upo")
+        if response.status_code != 200 or not response.content:
+            raise KsefError(f"no UPO yet (HTTP {response.status_code})")
+        return response.content

@@ -284,7 +284,10 @@ def test_the_send_path_works_against_the_mock_when_explicitly_enabled() -> None:
     accepted = client.get_submission_status(reference)
     assert accepted.state is SubmissionState.ACCEPTED
     assert accepted.ksef_number == "N" * 35
+    assert client.get_upo(reference) == b"<Potwierdzenie/>"
     mock.invoice_status_code = 440
+    with pytest.raises(KsefError, match="no UPO"):
+        client.get_upo(reference)
     assert client.get_submission_status(reference).state is SubmissionState.REJECTED
     mock.invoice_status_code = 150
     assert client.get_submission_status(reference).state is SubmissionState.PENDING

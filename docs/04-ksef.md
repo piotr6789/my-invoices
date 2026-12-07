@@ -184,4 +184,4 @@ Nine FA(2) invoices from early 2025, delivered by KSeF itself, carry numbers who
 - Guards against a double send: one submission at a time, the reference is committed as soon as KSeF
   has the invoice, and a pending invoice is only polled.
 - Not verified on production by design; the send path was verified on TEST with token login only.
-  The UPO is not downloaded yet.
+  The UPO is downloaded after acceptance, kept in the database and offered on the invoice page.

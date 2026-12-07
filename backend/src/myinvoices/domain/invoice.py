@@ -65,7 +65,8 @@ class InvoiceLine:
             raise ValueError("line name is required")
         if not isinstance(self.quantity, Decimal):
             raise TypeError("quantity must be Decimal")
-        if self.quantity <= 0:
+        # Zero is meaningful only as the state a correction leaves behind (see Invoice.issue).
+        if self.quantity < 0:
             raise ValueError("quantity must be positive")
 
     @property
@@ -228,6 +229,8 @@ class Invoice:
         self._require_draft()
         if not self.lines:
             raise InvoiceError("cannot issue an invoice without lines")
+        if self.correction is None and any(line.quantity == 0 for line in self.lines):
+            raise InvoiceError("quantity must be positive")
         issued_in = Period.of(self.issue_date)
         if number.period != issued_in:
             raise InvoiceError(f"number {number} does not match issue month {issued_in}")

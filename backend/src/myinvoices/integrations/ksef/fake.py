@@ -117,6 +117,13 @@ class FakeKsefClient:
             upo=b"<UPO source='fake'/>",
         )
 
+    def get_upo(self, reference: str) -> bytes:
+        self._check_available()
+        submission = self._submissions.get(reference)
+        if submission is None or submission.state is SubmissionState.REJECTED:
+            raise KsefError("no UPO for this reference")
+        return b"<UPO source='fake'/>"
+
     # -- receiving -----------------------------------------------------------------------------
     def deliver(self, xml: bytes, acquired_at: datetime | None = None) -> str:
         """Put a purchase invoice into the inbox as if a supplier sent it; returns its number."""
