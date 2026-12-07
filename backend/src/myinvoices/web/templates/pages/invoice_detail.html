@@ -38,6 +38,8 @@
     <div class="actions">
       {% if record.ksef.state in ("none", "rejected") and ksef_available and ksef_sends %}
       <a class="btn btn--primary" href="/invoices/{{ record.id }}/ksef/confirm">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</a>
+      {% elif record.ksef.state == "accepted" and record.ksef.reference and ksef_available %}
+      <a class="btn" href="/invoices/{{ record.id }}/ksef/upo.xml" download>Pobierz UPO</a>
       {% elif record.ksef.state == "pending" %}
       <form method="post" action="/invoices/{{ record.id }}/ksef/refresh"><button type="submit" class="btn">Sprawdź status</button></form>
       {% endif %}
@@ -96,7 +98,11 @@
           <option value="change">Zmiana po wystawieniu, np. rabat (bieżący miesiąc)</option>
         </select></div>
       </div>
-      <p><button type="submit" class="btn">Utwórz korektę</button></p>
+      <p class="actions">
+        <button type="submit" class="btn">Utwórz korektę</button>
+        <button type="submit" class="btn" name="zero" value="yes">Anuluj fakturę korektą</button>
+      </p>
+      <p class="muted">„Anuluj” tworzy szkic korekty ze wszystkimi ilościami 0, na przykład gdy faktura trafiła do złej firmy lub została wystawiona dwa razy. Sprawdzasz go, wystawiasz i wysyłasz tak jak każdą fakturę.</p>
     </form>
   </section>
 </div>

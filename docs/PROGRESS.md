@@ -86,3 +86,4 @@
 - Challenge: reports, dashboard and annual settlement took 1.5-2 s because every month reloaded all invoices, one query per invoice for its lines. A per-month query with bulk loading made them about five times faster.
 - Challenge: after saving, fields looked empty until a reload. The request's transaction committed after the response was sent, so the redirect could read old data. The session dependency now has function scope; a test checks the database at the moment the response starts.
 - Every action reports its outcome in a green, yellow or red snackbar; refused forms keep what was typed.
+- UPO download (migration 0011) and cancelling an invoice by a correction to zero (also the way out of a wrong buyer: cancel, then issue anew).

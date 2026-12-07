@@ -327,13 +327,16 @@ def invoice_correct(
     invoice_id: int,
     reason: Annotated[str, Form()] = "",
     kind: Annotated[str, Form(pattern="^(mistake|change)$")] = "mistake",
+    zero: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
     service = _invoicing(request, session)
     record = service.get(invoice_id)
     if record is None:
         return _not_found(request)
     try:
-        draft = service.start_correction(invoice_id, reason, mistake=kind == "mistake", today=today)
+        draft = service.start_correction(
+            invoice_id, reason, mistake=kind == "mistake", today=today, to_zero=zero == "yes"
+        )
     except ServiceError as error:
         session.rollback()
         return _detail(request, record, error.messages, status_code=400)
@@ -401,6 +404,25 @@ def invoice_ksef_refresh(
     session.commit()
     return _redirect(
         f"/invoices/{invoice_id}", _ksef_flash(request, session, invoice_id, "ksef_refreshed")
+    )
+
+
+@router.get("/invoices/{invoice_id}/ksef/upo.xml", response_model=None)
+def invoice_upo(request: Request, session: DbSession, invoice_id: int) -> Response:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    if request.app.state.ksef_client is None:
+        return _detail(request, record, ["KSeF nie jest dostępny w tym trybie"], status_code=409)
+    try:
+        upo = _ksef(request, session).upo(invoice_id)
+    except ServiceError as error:
+        return _detail(request, record, error.messages, status_code=409)
+    name = f"UPO-{str(record.invoice.number).replace('/', '-')}.xml"
+    return Response(
+        upo,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
 
 

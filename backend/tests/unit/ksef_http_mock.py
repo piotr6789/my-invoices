@@ -185,6 +185,10 @@ class MockKsef:
             return self._json({"referenceNumber": "i" * 36})
         if path.endswith("/close"):
             return httpx.Response(204)
+        if path.startswith("/sessions/") and path.endswith("/upo"):
+            if self.invoice_status_code != 200:
+                return httpx.Response(404)
+            return httpx.Response(200, content=b"<Potwierdzenie/>")
         if path.startswith("/sessions/") and "/invoices/" in path:
             return self._json(
                 {

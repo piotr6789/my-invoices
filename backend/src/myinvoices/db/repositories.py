@@ -458,6 +458,17 @@ class InvoiceRepository:
         row = self.session.get(InvoiceRow, invoice_id)
         return None if row is None else row.ksef_xml
 
+    def ksef_upo(self, invoice_id: int) -> bytes | None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        return None if row is None else row.ksef_upo
+
+    def set_ksef_upo(self, invoice_id: int, upo: bytes) -> None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        if row is None:
+            raise RepositoryError(f"no invoice {invoice_id}")
+        row.ksef_upo = upo
+        self.session.flush()
+
     def latest_for_contractor(self, contractor_id: int) -> InvoiceRecord | None:
         """The most recent invoice of a contractor: the source for "copy last month"."""
         row = self.session.scalar(

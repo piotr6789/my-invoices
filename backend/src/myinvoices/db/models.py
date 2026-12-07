@@ -83,6 +83,7 @@ class InvoiceRow(Base):
     ksef_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     ksef_sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     ksef_xml: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    ksef_upo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
 
     # snapshots, refreshed while the invoice is a draft and frozen at issue time
     buyer_name: Mapped[str] = mapped_column(String(200))

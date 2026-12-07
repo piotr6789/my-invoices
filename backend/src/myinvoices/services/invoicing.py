@@ -87,7 +87,7 @@ class InvoicingService:
         return InvoiceInput(contractor_id, today, today, term, lines)
 
     # -- building and saving -------------------------------------------------------------------
-    def _build(self, data: InvoiceInput) -> Invoice:
+    def _build(self, data: InvoiceInput, *, allow_zero: bool = False) -> Invoice:
         problems: list[str] = []
         contractor = self.contractors.get(data.contractor_id)
         if contractor is None:
@@ -96,6 +96,9 @@ class InvoicingService:
             problems.append("Dodaj co najmniej jedną pozycję")
         lines: list[InvoiceLine] = []
         for index, line in enumerate(data.lines, start=1):
+            if line.quantity == 0 and not allow_zero:
+                problems.append(f"Pozycja {index}: {_translate('quantity must be positive')}")
+                continue
             try:
                 lines.append(
                     InvoiceLine(
@@ -124,7 +127,7 @@ class InvoicingService:
         )
 
     def start_correction(
-        self, invoice_id: int, reason: str, *, mistake: bool, today: date
+        self, invoice_id: int, reason: str, *, mistake: bool, today: date, to_zero: bool = False
     ) -> InvoiceRecord:
         """A draft correcting an issued invoice, prefilled with its current lines.
 
@@ -145,6 +148,11 @@ class InvoicingService:
             raise ServiceError("Podaj przyczynę korekty")
         source = (earlier[-1] if earlier else original).invoice
         first = original.invoice
+        lines = source.lines
+        if to_zero:
+            if all(line.quantity == 0 for line in source.lines):
+                raise ServiceError("Ta faktura jest już skorygowana do zera")
+            lines = tuple(replace(line, quantity=Decimal(0)) for line in source.lines)
         correction = Correction(
             str(first.number),
             first.issue_date,
@@ -158,7 +166,7 @@ class InvoicingService:
             today,
             first.sale_date,
             first.payment_term_days,
-            source.lines,
+            lines,
             vat_method=first.vat_method,
             seller=self.sellers.get(),
             correction=correction,
@@ -172,8 +180,9 @@ class InvoicingService:
         return self.invoices.add_draft(data.contractor_id, invoice, self.clock())
 
     def update_draft(self, invoice_id: int, data: InvoiceInput) -> InvoiceRecord:
-        invoice = self._build(data)
         record = self.invoices.get(invoice_id)
+        correcting = record is not None and record.invoice.correction is not None
+        invoice = self._build(data, allow_zero=correcting)
         if record is not None and record.invoice.correction is not None:
             # the buyer of a correction is the buyer of the corrected invoice
             invoice = replace(

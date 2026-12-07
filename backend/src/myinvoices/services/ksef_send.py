@@ -7,6 +7,7 @@ talks to a real environment unless the injected client does (the default client 
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from datetime import datetime
 
@@ -96,9 +97,12 @@ class KsefSendService:
             raise ServiceError(f"KSeF niedostępny: {error}") from error
         try:
             if status.state is SubmissionState.ACCEPTED:
-                return self.invoices.set_ksef_state(
+                accepted = self.invoices.set_ksef_state(
                     invoice_id, state="accepted", ksef_number=status.ksef_number
                 )
+                with contextlib.suppress(ServiceError):  # it can be downloaded later
+                    self.upo(invoice_id)
+                return accepted
             if status.state is SubmissionState.REJECTED:
                 return self.invoices.set_ksef_state(
                     invoice_id, state="rejected", error=status.reason or "Odrzucona przez KSeF"
@@ -106,6 +110,23 @@ class KsefSendService:
         except RepositoryError as error:  # pragma: no cover - guarded by _issued
             raise ServiceError("Nie znaleziono faktury") from error
         return record
+
+    def upo(self, invoice_id: int) -> bytes:
+        """The receipt of an accepted invoice: the stored one, else fetched and kept."""
+        record = self._issued(invoice_id)
+        stored = self.invoices.ksef_upo(invoice_id)
+        if stored:
+            return stored
+        if record.ksef.state != "accepted" or not record.ksef.reference:
+            raise ServiceError(
+                "UPO jest dostępne dla faktur wysłanych stąd i przyjętych przez KSeF"
+            )
+        try:
+            upo = self.client.get_upo(record.ksef.reference)
+        except KsefError as error:
+            raise ServiceError(f"Nie udało się pobrać UPO z KSeF: {error}") from error
+        self.invoices.set_ksef_upo(invoice_id, upo)
+        return upo
 
     def resend_after_rejection(self, invoice_id: int) -> InvoiceRecord:
         """A rejected invoice may be sent again once the cause was fixed (state back to none)."""
