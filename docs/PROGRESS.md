@@ -84,3 +84,5 @@
 - JPK exports (V7M, EWP, FA) with a page for the owner's data; migration 0010. Filing stays manual by the owner. Next: instant navigation with skeletons.
 - Instant navigation (`js/nav.js`): a skeleton at once, only the page area replaced; links still work without JS.
 - Challenge: reports, dashboard and annual settlement took 1.5-2 s because every month reloaded all invoices, one query per invoice for its lines. A per-month query with bulk loading made them about five times faster.
+- Challenge: after saving, fields looked empty until a reload. The request's transaction committed after the response was sent, so the redirect could read old data. The session dependency now has function scope; a test checks the database at the moment the response starts.
+- Every action reports its outcome in a green, yellow or red snackbar; refused forms keep what was typed.

@@ -123,6 +123,7 @@ def _respond(
     message: str,
     *,
     error: bool = False,
+    warning: bool = False,
 ) -> HTMLResponse:
     service = _service(request, session, now)
     response = render(
@@ -130,9 +131,8 @@ def _respond(
         "partials/month_panel.html",
         **_context(service, period, Period.of(today)),
     )
-    payload: dict[str, Any] = {"toast": message}
-    if error:
-        payload = {"toast": message, "toastTone": "error"}
+    tone = "error" if error else "warning" if warning else "success"
+    payload: dict[str, Any] = {"toast": message, "toastTone": tone}
     response.headers["HX-Trigger"] = json.dumps(payload)
     return response
 
@@ -175,7 +175,7 @@ def book(
         if result.created
         else "Nic się nie zmieniło: księgowanie jest aktualne"
     )
-    return _respond(request, session, now, today, target, message)
+    return _respond(request, session, now, today, target, message, warning=not result.created)
 
 
 @router.post("/partials/month/paid", response_class=HTMLResponse)

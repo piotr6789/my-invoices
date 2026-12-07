@@ -53,8 +53,8 @@
     <p class="muted">{% if view.entered %}Wpisane ręcznie.{% else %}Wyliczone z historii miesięcznej. Przed złożeniem PIT-28 porównaj z zaświadczeniem z ZUS i zapisz właściwe kwoty.{% endif %} Fundusz Pracy nie podlega odliczeniu.</p>
     <form method="post" action="/reports/annual/{{ year }}" autocomplete="off">
       <div class="form-grid">
-        <div class="field"><label for="a-social">Społeczne</label><input id="a-social" class="input num" name="social" inputmode="decimal" value="{{ s.social_paid.amount }}" required></div>
-        <div class="field"><label for="a-health">Zdrowotna</label><input id="a-health" class="input num" name="health" inputmode="decimal" value="{{ s.health_paid.amount }}" required></div>
+        <div class="field"><label for="a-social">Społeczne</label><input id="a-social" class="input num" name="social" inputmode="decimal" value="{{ typed('/reports/annual/' ~ year, 'social', s.social_paid.amount) }}" required></div>
+        <div class="field"><label for="a-health">Zdrowotna</label><input id="a-health" class="input num" name="health" inputmode="decimal" value="{{ typed('/reports/annual/' ~ year, 'health', s.health_paid.amount) }}" required></div>
       </div>
       <p><button class="btn btn--primary" type="submit">Zapisz</button></p>
     </form>

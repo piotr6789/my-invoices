@@ -6,7 +6,7 @@ from decimal import Decimal
 from threading import Lock
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from myinvoices.db.repositories import InvoiceRecord, InvoiceRepository
@@ -18,7 +18,7 @@ from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.settings import SettingsService
-from myinvoices.web.deps import DbSession, Today
+from myinvoices.web.deps import DbSession, Today, keep_form
 from myinvoices.web.forms import (
     INCOME_TAX_RATES,
     LineRow,
@@ -213,6 +213,13 @@ async def _submitted(request: Request) -> tuple[ParsedInvoiceForm, str]:
     return parse_invoice_form(form), form.get("action", "save")
 
 
+def _ksef_flash(request: Request, session: DbSession, invoice_id: int, accepted: str) -> str:
+    """What to announce after talking to KSeF, by where the invoice ended up."""
+    record = _invoicing(request, session).get(invoice_id)
+    state = record.ksef.state if record else ""
+    return {"pending": "ksef_pending", "rejected": "ksef_rejected"}.get(state, accepted)
+
+
 async def _save(
     request: Request, session: DbSession, invoice_id: int | None
 ) -> HTMLResponse | RedirectResponse:
@@ -310,7 +317,9 @@ async def invoice_update(
     return await _save(request, session, invoice_id)
 
 
-@router.post("/invoices/{invoice_id}/correct", response_model=None)
+@router.post(
+    "/invoices/{invoice_id}/correct", response_model=None, dependencies=[Depends(keep_form)]
+)
 def invoice_correct(
     request: Request,
     session: DbSession,
@@ -373,7 +382,8 @@ def invoice_ksef_send(
             session.rollback()
             return _detail(request, record, error.messages, status_code=400)
         session.commit()
-    return _redirect(f"/invoices/{invoice_id}", "ksef_sent")
+        flash = _ksef_flash(request, session, invoice_id, "ksef_sent")
+    return _redirect(f"/invoices/{invoice_id}", flash)
 
 
 @router.post("/invoices/{invoice_id}/ksef/refresh", response_model=None)
@@ -389,7 +399,9 @@ def invoice_ksef_refresh(
         session.rollback()
         return _detail(request, record, error.messages, status_code=400)
     session.commit()
-    return _redirect(f"/invoices/{invoice_id}", "ksef_refreshed")
+    return _redirect(
+        f"/invoices/{invoice_id}", _ksef_flash(request, session, invoice_id, "ksef_refreshed")
+    )
 
 
 @router.post("/invoices/{invoice_id}/delete", response_model=None)
