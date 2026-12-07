@@ -87,4 +87,5 @@
 - Challenge: after saving, fields looked empty until a reload. The request's transaction committed after the response was sent, so the redirect could read old data. The session dependency now has function scope; a test checks the database at the moment the response starts.
 - Every action reports its outcome in a green, yellow or red snackbar; refused forms keep what was typed.
 - UPO download (migration 0011) and cancelling an invoice by a correction to zero (also the way out of a wrong buyer: cancel, then issue anew).
-- Month-closing instructions in the app (`/settings/guide`). Known gap listed there: the content of a rejected invoice cannot be edited.
+- Month-closing instructions in the app (`/settings/guide`).
+- An invoice rejected by KSeF can be reopened, fixed and issued again, keeping its number or taking the next one.
