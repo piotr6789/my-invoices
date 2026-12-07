@@ -99,7 +99,7 @@
       <thead><tr><th>NIP sprzedawcy</th><th class="num-col">Odliczenie</th><th>Notatka</th><th></th></tr></thead>
       <tbody>
         {% for nip, percent, note in rules %}
-        <tr><td class="cell-main">{{ nip }}</td><td class="num-col num">{{ percent|pct(places=0) }}</td><td>{{ note }}</td>
+        <tr><td class="cell-main">{{ nip }}</td><td class="num-col num">{{ percent|pct(places=0) }}</td><td>{{ note }}{% if nip in excluded_lines %} <span class="muted">(bez pozycji: {{ excluded_lines[nip] }})</span>{% endif %}</td>
           <td><form method="post" action="/settings/taxes/rules/delete"><input type="hidden" name="seller_nip" value="{{ nip }}"><button class="btn btn--ghost" type="submit">Usuń</button></form></td></tr>
         {% endfor %}
       </tbody>
@@ -110,6 +110,7 @@
         <div class="field"><label for="r-nip">NIP sprzedawcy</label><input id="r-nip" class="input" name="seller_nip" inputmode="numeric" required></div>
         <div class="field"><label for="r-percent">Odliczenie (%)</label><input id="r-percent" class="input" name="percent" inputmode="decimal" required></div>
         <div class="field"><label for="r-note">Notatka</label><input id="r-note" class="input" name="note" maxlength="200"></div>
+        <div class="field"><label for="r-excluded">Pomiń pozycje zawierające</label><input id="r-excluded" class="input" name="excluded_line" maxlength="100"></div>
       </div>
       <p><button class="btn btn--primary" type="submit">Dodaj lub zmień regułę</button></p>
     </form>

@@ -109,11 +109,12 @@ class TaxSettingsService:
     def delete_payment(self, payment_id: int) -> None:
         self.payments.delete(payment_id)
 
-    def save_rule(self, seller_nip: str, percent: str, note: str) -> None:
+    def save_rule(self, seller_nip: str, percent: str, note: str, excluded_line: str = "") -> None:
         digits = "".join(ch for ch in seller_nip if ch.isdigit())
         if len(digits) != 10:
             raise ServiceError("NIP sprzedawcy musi mieć 10 cyfr")
-        self.rules.set(digits, _percent(percent, "Procent odliczenia"), note[:200])
+        value = _percent(percent, "Procent odliczenia")
+        self.rules.set(digits, value, note[:200], excluded_line[:100])
 
     def delete_rule(self, seller_nip: str) -> None:
         self.rules.delete(seller_nip)

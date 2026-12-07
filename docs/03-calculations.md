@@ -53,6 +53,10 @@ Open questions for the owner: the real ryczałt rate(s), the ZUS and health-cont
 whether the health contribution depends on revenue brackets, the meaning of "PPE", the correct
 period of a cost invoice for VAT deduction (`docs/OPEN-QUESTIONS.md`).
 
+A seller rule may also name invoice lines to leave out (matched in the line name); the percentage
+is scaled so their VAT is not deducted. Used for a telephone bill's non-telecom fee, as inFakt
+books it (owner decision). An invoice's own percentage still wins.
+
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
 |---|---|

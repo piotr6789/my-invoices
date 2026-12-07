@@ -205,6 +205,7 @@ class DeductionRuleRow(Base):
     seller_nip: Mapped[str] = mapped_column(String(20), primary_key=True)
     percent: Mapped[Decimal] = mapped_column(DecimalText(10))
     note: Mapped[str] = mapped_column(String(200), default="")
+    excluded_line: Mapped[str] = mapped_column(String(100), default="", server_default="")
 
 
 class MonthStateRow(Base):
