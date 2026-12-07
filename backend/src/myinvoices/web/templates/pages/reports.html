@@ -9,6 +9,7 @@
   <div class="filters">
     <a class="btn" href="/reports?view={{ view }}&year={{ year - 1 }}" aria-label="Poprzedni rok {{ year - 1 }}"><span aria-hidden="true">←</span> {{ year - 1 }}</a>
     <a class="btn" href="/reports?view={{ view }}&year={{ year + 1 }}" aria-label="Następny rok {{ year + 1 }}">{{ year + 1 }} <span aria-hidden="true">→</span></a>
+    <a class="btn btn--primary" href="/reports/annual/{{ year }}">Rozliczenie roczne</a>
     <a class="btn" href="/reports/export.csv?year={{ year }}" download>Raport CSV</a>
     <a class="btn" href="/reports/export.pdf?year={{ year }}" download>Raport PDF</a>
     <a class="btn" href="/export/invoices.csv?year={{ year }}" download>Faktury CSV</a>
