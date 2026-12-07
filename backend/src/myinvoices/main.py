@@ -29,6 +29,7 @@ from myinvoices.web import (
     routes_contractors,
     routes_costs,
     routes_exports,
+    routes_guide,
     routes_invoices,
     routes_jpk,
     routes_month,
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_month.router)
     app.include_router(routes_tax.router)
     app.include_router(routes_jpk.router)
+    app.include_router(routes_guide.router)
     app.include_router(routes_reports.router)
     app.include_router(routes_exports.router)
     app.include_router(web_routes.router)
