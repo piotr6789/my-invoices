@@ -433,16 +433,17 @@ def invoice_reopen(
     invoice_id: int,
     renumber: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
-    service = _invoicing(request, session)
-    record = service.get(invoice_id)
-    if record is None:
-        return _not_found(request)
-    try:
-        service.reopen_rejected(invoice_id, renumber=renumber == "yes")
-    except ServiceError as error:
-        session.rollback()
-        return _detail(request, record, error.messages, status_code=400)
-    session.commit()
+    with _SEND_LOCK:  # never while the same invoice may be on its way to KSeF
+        service = _invoicing(request, session)
+        record = service.get(invoice_id)
+        if record is None:
+            return _not_found(request)
+        try:
+            service.reopen(invoice_id, renumber=renumber == "yes")
+        except ServiceError as error:
+            session.rollback()
+            return _detail(request, record, error.messages, status_code=400)
+        session.commit()
     return _redirect(f"/invoices/{invoice_id}", "reopened")
 
 

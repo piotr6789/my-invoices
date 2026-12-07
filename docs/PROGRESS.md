@@ -89,3 +89,4 @@
 - UPO download (migration 0011) and cancelling an invoice by a correction to zero (also the way out of a wrong buyer: cancel, then issue anew).
 - Month-closing instructions in the app (`/settings/guide`).
 - An invoice rejected by KSeF can be reopened, fixed and issued again, keeping its number or taking the next one.
+- An issued invoice that has not been sent can be taken back to a draft (owner request); anything KSeF may have stays immutable.

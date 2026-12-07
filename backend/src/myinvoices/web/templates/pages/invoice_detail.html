@@ -60,6 +60,17 @@
   </section>
   {% endif %}
 
+  {% if record.ksef.state == "none" %}
+  <section class="card card--form" aria-labelledby="h-unissue">
+    <h2 id="h-unissue" class="card-head">Cofnij do szkicu</h2>
+    <p class="muted">Faktura nie poszła jeszcze do KSeF, więc możesz ją poprawić. Zachowa numer. Jeśli PDF trafił już do klienta, nie cofaj: wystaw korektę. Po błędzie połączenia przy wysyłce sprawdź najpierw w Aplikacji Podatnika KSeF, czy faktura tam nie dotarła.</p>
+    <form method="post" action="/invoices/{{ record.id }}/reopen">
+      <p><label><input type="checkbox" required> Klient nie dostał jeszcze tej faktury</label></p>
+      <p><button type="submit" class="btn">Cofnij do szkicu</button></p>
+    </form>
+  </section>
+  {% endif %}
+
   <section class="parties" aria-label="Strony">
     <div class="card party">
       <span class="party-label">Sprzedawca</span>

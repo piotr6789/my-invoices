@@ -197,16 +197,16 @@ class InvoicingService:
         except RepositoryError as error:
             raise ServiceError(_repository_message(error)) from error
 
-    def reopen_rejected(self, invoice_id: int, *, renumber: bool = False) -> InvoiceRecord:
-        """KSeF did not accept it, so it was never issued there: edit it and issue again."""
+    def reopen(self, invoice_id: int, *, renumber: bool = False) -> InvoiceRecord:
+        """KSeF does not have it (never sent, or refused): edit it and issue it again."""
         record = self.invoices.get(invoice_id)
         if record is None:
             raise ServiceError("Nie znaleziono faktury")
-        if not record.invoice.is_issued or record.ksef.state != "rejected":
-            raise ServiceError("Poprawić można tylko fakturę odrzuconą przez KSeF")
+        if not record.invoice.is_issued or record.ksef.state not in ("none", "rejected"):
+            raise ServiceError("Cofnąć można tylko fakturę niewysłaną albo odrzuconą przez KSeF")
         if self.invoices.corrections_of(invoice_id):
             raise ServiceError("Ta faktura ma korektę: usuń najpierw jej szkic")
-        return self.invoices.reopen_rejected(invoice_id, renumber=renumber)
+        return self.invoices.reopen(invoice_id, renumber=renumber)
 
     def delete_draft(self, invoice_id: int) -> None:
         try:
@@ -241,7 +241,7 @@ class InvoicingService:
         if fresh.correction is not None:
             fresh = replace(fresh, contractor=record.invoice.contractor)
         issue_month = Period.of(fresh.issue_date)
-        reserved = record.invoice.number  # set only on a reopened rejected invoice
+        reserved = record.invoice.number  # set only on a reopened invoice
         if reserved and reserved.period == issue_month and record.ksef.state != "renumber":
             number = reserved
         else:
