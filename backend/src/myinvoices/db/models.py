@@ -188,6 +188,16 @@ class ContributionPaymentRow(Base):
     labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
 
 
+class AnnualContributionRow(Base):
+    """Contributions really paid in a calendar year, as the annual tax return needs them."""
+
+    __tablename__ = "annual_contributions"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    social: Mapped[Decimal] = mapped_column(DecimalText(20))
+    health: Mapped[Decimal] = mapped_column(DecimalText(20))
+
+
 class PayeeAccountRow(Base):
     """Where each obligation is paid (stored only in the local database, never in git)."""
 

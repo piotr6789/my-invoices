@@ -57,6 +57,15 @@ A seller rule may also name invoice lines to leave out (matched in the line name
 is scaled so their VAT is not deducted. Used for a telephone bill's non-telecom fee, as inFakt
 books it (owner decision). An invoice's own percentage still wins.
 
+## Annual settlement (`domain/annual.py`, `unverified`)
+- PIT-28: revenue per rate, less social contributions and 50% of health contributions **paid in the
+  year**, shared between rates by revenue; base and tax in whole zloty; minus the monthly advances.
+- Health contribution: the bracket follows the year's revenue less social contributions paid; the
+  balance is twelve contributions of that bracket minus those declared for the year's months (April's
+  declaration also carries the previous year's settlement, so it counts as no more than May's).
+- Paid contributions can be entered per year, because the monthly history may mirror an earlier
+  bookkeeper's deductions rather than the actual payments.
+
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
 |---|---|

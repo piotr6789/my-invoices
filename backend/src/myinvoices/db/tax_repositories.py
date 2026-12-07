@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from myinvoices.db.models import (
+    AnnualContributionRow,
     BookingRevisionRow,
     ContributionPaymentRow,
     DeductionRuleRow,
@@ -150,6 +151,24 @@ class PayeeAccountRepository:
             return
         row = row or PayeeAccountRow(kind=kind.value)
         row.account = account.strip()
+        self.session.add(row)
+        self.session.flush()
+
+
+class AnnualContributionRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def get(self, year: int) -> tuple[Money, Money] | None:
+        row = self.session.get(AnnualContributionRow, year)
+        if row is None:
+            return None
+        return Money(row.social, Currency.PLN), Money(row.health, Currency.PLN)
+
+    def set(self, year: int, social: Money, health: Money) -> None:
+        row = self.session.get(AnnualContributionRow, year) or AnnualContributionRow(year=year)
+        row.social = social.amount
+        row.health = health.amount
         self.session.add(row)
         self.session.flush()
 

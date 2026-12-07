@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Rozliczenie roczne {{ year }}</h1>
+    <p>Szacunek do Twojej kontroli: liczby do PIT-28 i roczne rozliczenie składki zdrowotnej</p>
+  </div>
+  <div class="filters">
+    <a class="btn" href="/reports?year={{ year }}"><span aria-hidden="true">←</span> Raporty</a>
+    <a class="btn" href="/reports/annual/{{ year }}/ledger.csv" download>Ewidencja przychodów CSV</a>
+  </div>
+</header>
+
+<div class="screen">
+  {% if errors %}<div class="card" role="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  {% if view.months_without_revenue %}<p class="muted">Miesiące bez faktur: {{ view.months_without_revenue }}. Wynik zmieni się po ich wystawieniu.</p>{% endif %}
+
+  <section class="card" aria-labelledby="h-pit">
+    <h2 id="h-pit" class="card-head">PIT-28 (termin {{ s.due.strftime("%d.%m.%Y") }})</h2>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Stawka</th><th class="num-col">Przychód</th><th class="num-col">Odliczone składki</th><th class="num-col">Podstawa</th><th class="num-col">Ryczałt</th></tr></thead>
+      <tbody>
+        {% for line in s.lines %}
+        <tr><td class="cell-main">{{ line.rate|pct(places=0 if line.rate == line.rate|int else 1) }}</td><td class="num-col num">{{ line.revenue|money }}</td><td class="num-col num">{{ line.deduction|money }}</td><td class="num-col num">{{ line.base|money }}</td><td class="num-col num">{{ line.tax|money }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="table-wrap"><table class="table"><tbody>
+      <tr><th scope="row">Przychód razem</th><td class="num-col num">{{ (s.revenue)|money }}</td></tr>
+      <tr><th scope="row">Ryczałt za rok</th><td class="num-col num">{{ (s.tax)|money }}</td></tr>
+      <tr><th scope="row">Zaliczki z miesięcy</th><td class="num-col num">{{ (s.advances)|money }}</td></tr>
+      <tr><th scope="row">{% if s.balance.amount >= 0 %}Do dopłaty{% else %}Nadpłata{% endif %}</th><td class="num-col num">{{ (s.balance if s.balance.amount >= 0 else -s.balance)|money }}</td></tr>
+    </tbody></table></div>
+  </section>
+
+  {% if s.health %}
+  <section class="card" aria-labelledby="h-health">
+    <h2 id="h-health" class="card-head">Składka zdrowotna (termin {{ s.health.due.strftime("%d.%m.%Y") }})</h2>
+    <div class="table-wrap"><table class="table"><tbody>
+      <tr><th scope="row">Przychód do progu (po składkach społecznych)</th><td class="num-col num">{{ (s.health.revenue_for_bracket)|money }}</td></tr>
+      <tr><th scope="row">Próg</th><td class="num-col num">{{ s.health.bracket }}</td></tr>
+      <tr><th scope="row">Składka roczna w tym progu</th><td class="num-col num">{{ (s.health.yearly)|money }}</td></tr>
+      <tr><th scope="row">Zadeklarowana w miesiącach</th><td class="num-col num">{{ (s.health.already_due)|money }}</td></tr>
+      <tr><th scope="row">{% if s.health.balance.amount >= 0 %}Do dopłaty w ZUS{% else %}Nadpłata w ZUS{% endif %}</th><td class="num-col num">{{ (s.health.balance if s.health.balance.amount >= 0 else -s.health.balance)|money }}</td></tr>
+    </tbody></table></div>
+    {% if not s.health.verified %}<p class="muted">Stawki progów niepotwierdzone urzędowo.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card card--form" aria-labelledby="h-paid">
+    <h2 id="h-paid" class="card-head">Składki zapłacone w {{ year }} roku</h2>
+    <p class="muted">{% if view.entered %}Wpisane ręcznie.{% else %}Wyliczone z historii miesięcznej. Przed złożeniem PIT-28 porównaj z zaświadczeniem z ZUS i zapisz właściwe kwoty.{% endif %} Fundusz Pracy nie podlega odliczeniu.</p>
+    <form method="post" action="/reports/annual/{{ year }}" autocomplete="off">
+      <div class="form-grid">
+        <div class="field"><label for="a-social">Społeczne</label><input id="a-social" class="input num" name="social" inputmode="decimal" value="{{ s.social_paid.amount }}" required></div>
+        <div class="field"><label for="a-health">Zdrowotna</label><input id="a-health" class="input num" name="health" inputmode="decimal" value="{{ s.health_paid.amount }}" required></div>
+      </div>
+      <p><button class="btn btn--primary" type="submit">Zapisz</button></p>
+    </form>
+  </section>
+</div>
+{% endblock %}

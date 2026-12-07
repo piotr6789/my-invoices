@@ -77,3 +77,4 @@
 - Due dates now skip Polish public holidays, and VAT-7 rounds output and input VAT to whole złoty separately, as the filed JPK_V7M files do (found by comparing October and November 2026).
 - KSeF certificate login (XAdES) added and verified read-only on PROD; production now fetches cost invoices with it. Sending to PROD remains refused by the client factory (owner, 2026-12-07: never send test invoices, they reach real companies).
 - Seller deduction rules can leave named invoice lines out (migration 0007), matching how inFakt books the telephone bill.
+- Annual settlement page (PIT-28 figures, health contribution settlement, revenue ledger CSV; migration 0008). JPK_EWP export still to do. ZUS DRA stays a monthly duty (biznes.gov.pl).
