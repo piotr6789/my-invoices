@@ -1,4 +1,4 @@
-"""An invoice KSeF refused goes back to a draft, is fixed and issued again."""
+"""An invoice KSeF does not have goes back to a draft, is fixed and issued again."""
 
 from datetime import date
 
@@ -34,7 +34,7 @@ def fix(service: InvoicingService, record: InvoiceRecord, day: date = DAY) -> In
 def test_the_fixed_invoice_keeps_its_number(db_session: Session, world: dict[str, int]) -> None:
     record = rejected(db_session, world)
     service = InvoicingService(db_session, clock)
-    draft = service.reopen_rejected(record.id)
+    draft = service.reopen(record.id)
     assert not draft.invoice.is_issued
     assert draft.ksef.state == "none"
     again = fix(service, record)
@@ -45,7 +45,7 @@ def test_the_fixed_invoice_keeps_its_number(db_session: Session, world: dict[str
 def test_a_taken_number_can_be_skipped(db_session: Session, world: dict[str, int]) -> None:
     record = rejected(db_session, world)
     service = InvoicingService(db_session, clock)
-    service.reopen_rejected(record.id, renumber=True)
+    service.reopen(record.id, renumber=True)
     again = fix(service, record)
     assert str(again.invoice.number) == "2/10/2026"
     assert again.ksef.state == "none"
@@ -56,24 +56,35 @@ def test_moving_it_to_another_month_numbers_it_there(
 ) -> None:
     record = rejected(db_session, world)
     service = InvoicingService(db_session, clock)
-    service.reopen_rejected(record.id)
+    service.reopen(record.id)
     assert str(fix(service, record, date(2026, 11, 2)).invoice.number) == "1/11/2026"
 
 
-def test_only_a_rejected_invoice_can_be_reopened(
-    db_session: Session, world: dict[str, int]
-) -> None:
+def test_an_unsent_invoice_can_be_taken_back(db_session: Session, world: dict[str, int]) -> None:
     issue(db_session, world["acme"], DAY, [line("Work", "10", "100.00")])
     record = InvoiceRepository(db_session).search()[0]
-    with pytest.raises(ServiceError, match="odrzuconą"):
-        InvoicingService(db_session, clock).reopen_rejected(record.id)
+    service = InvoicingService(db_session, clock)
+    service.reopen(record.id)
+    assert str(fix(service, record).invoice.number) == "1/10/2026"
+
+
+@pytest.mark.parametrize("state", ["pending", "accepted", "imported"])
+def test_an_invoice_ksef_may_have_stays_locked(
+    db_session: Session, world: dict[str, int], state: str
+) -> None:
+    issue(db_session, world["acme"], DAY, [line("Work", "10", "100.00")])
+    invoices = InvoiceRepository(db_session)
+    record = invoices.search()[0]
+    invoices.set_ksef_state(record.id, state=state)
+    with pytest.raises(ServiceError, match="niewysłaną"):
+        InvoicingService(db_session, clock).reopen(record.id)
 
 
 def test_the_page_offers_fixing_instead_of_correcting(client: TestClient) -> None:
     from tests.integration.test_ksef_ui import issued_invoice
 
     issued_invoice(client)
-    assert client.post("/invoices/1/reopen").status_code == 400
+    assert "Cofnij do szkicu" in client.get("/invoices/1").text
     with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
         InvoiceRepository(session).set_ksef_state(1, state="rejected", error="bad content")
         session.commit()
@@ -81,4 +92,4 @@ def test_the_page_offers_fixing_instead_of_correcting(client: TestClient) -> Non
     assert "Popraw odrzuconą fakturę" in page
     assert "Utwórz korektę" not in page
     editor = client.post("/invoices/1/reopen").text
-    assert "Poprawiasz fakturę odrzuconą" in editor
+    assert "Poprawiasz wystawioną wcześniej fakturę" in editor

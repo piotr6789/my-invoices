@@ -366,14 +366,14 @@ class InvoiceRepository:
         self.session.flush()
         return _invoice_from_row(row)
 
-    def reopen_rejected(self, invoice_id: int, *, renumber: bool) -> InvoiceRecord:
-        """Turn an invoice KSeF refused back into a draft. It keeps its number, which stays
-        reserved; ``renumber`` marks that the next issue must take a following one."""
+    def reopen(self, invoice_id: int, *, renumber: bool) -> InvoiceRecord:
+        """Turn an invoice KSeF does not have (never sent, or refused) back into a draft. It keeps
+        its number, which stays reserved; ``renumber`` makes the next issue take a following one."""
         row = self.session.get(InvoiceRow, invoice_id)
         if row is None:
             raise RepositoryError(f"no invoice {invoice_id}")
-        if row.status != InvoiceStatus.ISSUED.value or row.ksef_state != "rejected":
-            raise RepositoryError("only an invoice rejected by KSeF can be reopened")
+        if row.status != InvoiceStatus.ISSUED.value or row.ksef_state not in ("none", "rejected"):
+            raise RepositoryError("an invoice that KSeF may have is immutable")
         row.status = InvoiceStatus.DRAFT.value
         row.issued_at = None
         row.ksef_state = "renumber" if renumber else "none"

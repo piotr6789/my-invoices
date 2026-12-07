@@ -15,7 +15,7 @@
 </header>
 
 {% if record and record.invoice.number %}
-<div class="notice notice--info">Poprawiasz fakturę odrzuconą przez KSeF o numerze {{ record.invoice.number }}.
+<div class="notice notice--info">Poprawiasz wystawioną wcześniej fakturę {{ record.invoice.number }}.
   {% if record.ksef.state == "renumber" %}Przy wystawieniu dostanie następny wolny numer.{% else %}Zachowa ten numer, jeśli data wystawienia zostanie w tym samym miesiącu.{% endif %}</div>
 {% endif %}
 

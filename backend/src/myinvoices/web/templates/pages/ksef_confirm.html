@@ -30,6 +30,7 @@
         <a class="btn" href="/invoices/{{ record.id }}">Anuluj</a>
       </div>
     </form>
+    <p class="muted">Coś się nie zgadza? <a href="/invoices/{{ record.id }}">Wróć do faktury</a> i użyj „{{ "Popraw odrzuconą fakturę" if record.ksef.state == "rejected" else "Cofnij do szkicu" }}”.</p>
   </section>
 </div>
 {% endblock %}
