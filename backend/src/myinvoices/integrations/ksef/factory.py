@@ -2,10 +2,9 @@
 
 ``fake`` (default) never leaves the process. ``test``, ``demo`` and ``prod`` build the HTTP client
 and need the context NIP and a credential (a KSeF certificate or a token). The client is
-**read-only** unless sending is
-explicitly enabled, and that is only possible on the TEST environment (synthetic data): asking for
-it on DEMO or PRODUCTION is refused. Sending to PRODUCTION stays disabled until the owner decides
-otherwise after the tax calculations are calibrated (CLAUDE.md, ADR-0004).
+**read-only** unless sending is explicitly enabled. Sending works on TEST, and on PRODUCTION only
+from the production app (``app_env="prod"``), so a development run can never send a real invoice.
+DEMO never sends. Every production send also needs the owner's confirmation in the UI (ADR-0004).
 """
 
 from __future__ import annotations
@@ -31,6 +30,7 @@ def build_ksef_client(
     nip: str | None = None,
     certificate: KsefCertificate | None = None,
     allow_send: bool = False,
+    app_env: str = "dev",
 ) -> KsefClient:
     if environment == "fake":
         return FakeKsefClient(clock)
@@ -41,9 +41,9 @@ def build_ksef_client(
             f"KSeF environment {environment!r} needs MYINVOICES_KSEF_NIP and a certificate "
             "(MYINVOICES_KSEF_CERT_FILE, MYINVOICES_KSEF_KEY_FILE) or MYINVOICES_KSEF_TOKEN"
         )
-    if allow_send and environment != "test":
+    if allow_send and environment != "test" and not (environment == app_env == "prod"):
         raise KsefEnvironmentNotEnabledError(
-            f"sending is only allowed on the TEST environment, not on {environment!r}"
+            f"sending is not allowed on {environment!r} from a {app_env!r} app"
         )
     return HttpKsefClient(
         environment,

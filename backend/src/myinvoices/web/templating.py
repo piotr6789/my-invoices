@@ -37,6 +37,7 @@ def build_templates(
     env.globals["nav_items"] = NAV_ITEMS
     env.globals["app_version"] = version
     env.globals["ksef_env"] = ksef_env
+    env.globals["ksef_sends"] = ksef_env == "fake"
     env.globals["demo_mode"] = demo_mode
     env.globals["zip"] = zip
     return templates

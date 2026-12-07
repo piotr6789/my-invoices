@@ -139,10 +139,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             token=settings.ksef_token.get_secret_value() if settings.ksef_token else None,
             nip=settings.ksef_nip,
             certificate=_load_ksef_certificate(settings),
-            allow_send=settings.ksef_allow_send,
+            allow_send=settings.ksef_allow_send and not settings.demo_active,
+            app_env=settings.env,
         )
     except KsefEnvironmentNotEnabledError:
         app.state.ksef_client = None  # features needing KSeF are disabled and say so
+    app.state.templates.env.globals["ksef_sends"] = app.state.ksef_client is not None and (
+        settings.ksef_env == "fake" or settings.ksef_allow_send
+    )
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(ObservabilityMiddleware, metrics=metrics)
     app.add_middleware(SecurityHeadersMiddleware)

@@ -176,3 +176,12 @@ Nine FA(2) invoices from early 2025, delivered by KSeF itself, carry numbers who
   `MYINVOICES_KSEF_KEY_PASSWORD`. Sending is refused on PROD whatever the configuration says.
 - Compose no longer sets `MYINVOICES_KSEF_ENV`: its `environment` entry overrode the `.env` file.
 - Switching from `fake` to a real environment: reset the sync high water mark, the fake client moves it.
+
+## Sending to production (enabled by the owner, 2026-12-07)
+- `MYINVOICES_KSEF_ALLOW_SEND=true` with `MYINVOICES_ENV=prod` and `MYINVOICES_KSEF_ENV=prod`.
+- Every invoice needs its own confirmation page and checkbox. Nothing sends automatically, and the
+  owner is the only one who ever triggers a production send.
+- Guards against a double send: one submission at a time, the reference is committed as soon as KSeF
+  has the invoice, and a pending invoice is only polled.
+- Not verified on production by design; the send path was verified on TEST with token login only.
+  The UPO is not downloaded yet.
