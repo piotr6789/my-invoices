@@ -426,6 +426,26 @@ def invoice_upo(request: Request, session: DbSession, invoice_id: int) -> Respon
     )
 
 
+@router.post("/invoices/{invoice_id}/reopen", response_model=None)
+def invoice_reopen(
+    request: Request,
+    session: DbSession,
+    invoice_id: int,
+    renumber: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    service = _invoicing(request, session)
+    record = service.get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        service.reopen_rejected(invoice_id, renumber=renumber == "yes")
+    except ServiceError as error:
+        session.rollback()
+        return _detail(request, record, error.messages, status_code=400)
+    session.commit()
+    return _redirect(f"/invoices/{invoice_id}", "reopened")
+
+
 @router.post("/invoices/{invoice_id}/delete", response_model=None)
 def invoice_delete(
     request: Request, session: DbSession, invoice_id: int

@@ -46,6 +46,20 @@
     </div>
   </section>
 
+  {% if record.ksef.state == "rejected" %}
+  <section class="card card--form" aria-labelledby="h-reopen">
+    <h2 id="h-reopen" class="card-head">Popraw odrzuconą fakturę</h2>
+    <p class="muted">KSeF jej nie przyjął. Wróci do szkicu: poprawiasz, wystawiasz i wysyłasz ponownie.</p>
+    <form method="post" action="/invoices/{{ record.id }}/reopen">
+      <p class="actions">
+        <button type="submit" class="btn btn--primary">Popraw odrzuconą fakturę</button>
+        <button type="submit" class="btn" name="renumber" value="yes">Popraw i nadaj następny numer</button>
+      </p>
+    </form>
+    <p class="muted">Następny numer wybierz tylko wtedy, gdy ten jest już zajęty w KSeF przez inną fakturę (np. wystawioną w innym programie). Jeśli to ta sama faktura dotarła tam wcześniej, nie wystawiaj jej drugi raz.</p>
+  </section>
+  {% endif %}
+
   <section class="parties" aria-label="Strony">
     <div class="card party">
       <span class="party-label">Sprzedawca</span>
@@ -87,6 +101,7 @@
     <p class="muted">Słownie: {{ invoice.total_in_words }}</p>
   </section>
 
+  {% if record.ksef.state != "rejected" %}
   <section class="card card--form" aria-labelledby="h-correct">
     <h2 id="h-correct" class="card-head">Koryguj</h2>
     <p class="muted">Wystawionej faktury nie można zmienić. Błąd naprawia faktura korygująca.</p>
@@ -105,5 +120,6 @@
       <p class="muted">„Anuluj” tworzy szkic korekty ze wszystkimi ilościami 0, na przykład gdy faktura trafiła do złej firmy lub została wystawiona dwa razy. Sprawdzasz go, wystawiasz i wysyłasz tak jak każdą fakturę.</p>
     </form>
   </section>
+  {% endif %}
 </div>
 {% endblock %}

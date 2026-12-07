@@ -190,10 +190,23 @@ class InvoicingService:
                 contractor=record.invoice.contractor,
                 correction=record.invoice.correction,
             )
+        if record is not None:
+            invoice = replace(invoice, number=record.invoice.number)  # kept when reopened
         try:
             return self.invoices.update_draft(invoice_id, invoice)
         except RepositoryError as error:
             raise ServiceError(_repository_message(error)) from error
+
+    def reopen_rejected(self, invoice_id: int, *, renumber: bool = False) -> InvoiceRecord:
+        """KSeF did not accept it, so it was never issued there: edit it and issue again."""
+        record = self.invoices.get(invoice_id)
+        if record is None:
+            raise ServiceError("Nie znaleziono faktury")
+        if not record.invoice.is_issued or record.ksef.state != "rejected":
+            raise ServiceError("Poprawić można tylko fakturę odrzuconą przez KSeF")
+        if self.invoices.corrections_of(invoice_id):
+            raise ServiceError("Ta faktura ma korektę: usuń najpierw jej szkic")
+        return self.invoices.reopen_rejected(invoice_id, renumber=renumber)
 
     def delete_draft(self, invoice_id: int) -> None:
         try:
@@ -227,11 +240,14 @@ class InvoicingService:
         )
         if fresh.correction is not None:
             fresh = replace(fresh, contractor=record.invoice.contractor)
-        number = next_number(
-            self.invoices.issued_numbers(),
-            Period.of(fresh.issue_date),
-            correction=fresh.correction is not None,
-        )
+        issue_month = Period.of(fresh.issue_date)
+        reserved = record.invoice.number  # set only on a reopened rejected invoice
+        if reserved and reserved.period == issue_month and record.ksef.state != "renumber":
+            number = reserved
+        else:
+            number = next_number(
+                self.invoices.issued_numbers(), issue_month, correction=fresh.correction is not None
+            )
         try:
             issued = fresh.issue(number)
         except InvoiceError as error:

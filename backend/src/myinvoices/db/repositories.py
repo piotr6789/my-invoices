@@ -362,6 +362,25 @@ class InvoiceRepository:
             raise RepositoryError("the invoice passed to mark_issued must be issued")
         _apply(row, invoice)
         row.issued_at = now
+        row.ksef_state = "none"  # a reopened draft may carry the "renumber" mark
+        self.session.flush()
+        return _invoice_from_row(row)
+
+    def reopen_rejected(self, invoice_id: int, *, renumber: bool) -> InvoiceRecord:
+        """Turn an invoice KSeF refused back into a draft. It keeps its number, which stays
+        reserved; ``renumber`` marks that the next issue must take a following one."""
+        row = self.session.get(InvoiceRow, invoice_id)
+        if row is None:
+            raise RepositoryError(f"no invoice {invoice_id}")
+        if row.status != InvoiceStatus.ISSUED.value or row.ksef_state != "rejected":
+            raise RepositoryError("only an invoice rejected by KSeF can be reopened")
+        row.status = InvoiceStatus.DRAFT.value
+        row.issued_at = None
+        row.ksef_state = "renumber" if renumber else "none"
+        row.ksef_reference = None
+        row.ksef_error = None
+        row.ksef_sent_at = None
+        row.ksef_xml = None
         self.session.flush()
         return _invoice_from_row(row)
 
