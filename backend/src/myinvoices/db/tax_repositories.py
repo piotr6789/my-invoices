@@ -164,12 +164,20 @@ class DeductionRuleRepository:
     def notes(self) -> dict[str, str]:
         return {r.seller_nip: r.note for r in self.session.scalars(select(DeductionRuleRow))}
 
-    def set(self, seller_nip: str, percent: Decimal, note: str = "") -> None:
+    def excluded_lines(self) -> dict[str, str]:
+        """Per seller: invoice lines whose name contains this text are never deducted."""
+        rows = self.session.scalars(select(DeductionRuleRow))
+        return {r.seller_nip: r.excluded_line for r in rows if r.excluded_line}
+
+    def set(
+        self, seller_nip: str, percent: Decimal, note: str = "", excluded_line: str = ""
+    ) -> None:
         row = self.session.get(DeductionRuleRow, seller_nip) or DeductionRuleRow(
             seller_nip=seller_nip
         )
         row.percent = percent
         row.note = note.strip()
+        row.excluded_line = excluded_line.strip()
         self.session.add(row)
         self.session.flush()
 

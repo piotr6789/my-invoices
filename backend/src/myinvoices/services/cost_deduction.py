@@ -14,10 +14,22 @@ from sqlalchemy.orm import Session
 
 from myinvoices.db.repositories import CostRecord, CostRepository
 from myinvoices.db.tax_repositories import DeductionRuleRepository, TaxSettingsRepository
+from myinvoices.integrations.ksef.fa3_parser import vat_of_lines_named
 from myinvoices.services.errors import ServiceError
 
 ZERO = Decimal(0)
 FULL = Decimal(100)
+
+
+def without_excluded_lines(record: CostRecord, percent: Decimal, fragment: str) -> Decimal:
+    """``percent`` scaled down so that the lines named like ``fragment`` are not deducted."""
+    vat = record.cost.vat.amount
+    if not fragment or vat <= 0:
+        return percent
+    excluded = min(vat_of_lines_named(record.xml, fragment), vat)
+    if not excluded:
+        return percent
+    return (percent * (vat - excluded) / vat).quantize(Decimal("0.0001"))
 
 
 class CostDeductionService:
@@ -32,12 +44,17 @@ class CostDeductionService:
     def percents(self, records: list[CostRecord]) -> dict[str, Decimal]:
         """Effective deduction percentage per KSeF number, for the cost list."""
         by_seller = self.rules.all()
+        excluded = self.rules.excluded_lines()
         default = self.settings.get()[1]
         return {
             r.cost.ksef_number: (
                 r.deduction_override
                 if r.deduction_override is not None
-                else by_seller.get(r.cost.seller_nip, default)
+                else without_excluded_lines(
+                    r,
+                    by_seller.get(r.cost.seller_nip, default),
+                    excluded.get(r.cost.seller_nip, ""),
+                )
             )
             for r in records
         }

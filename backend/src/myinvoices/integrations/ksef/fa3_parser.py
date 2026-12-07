@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from lxml import etree
 
@@ -158,6 +158,19 @@ def parse_fa3(xml: bytes) -> ParsedInvoice:
         gross=gross,
         warnings=tuple(warnings),
     )
+
+
+def vat_of_lines_named(xml: bytes, fragment: str) -> Decimal:
+    """VAT of the invoice lines whose name contains ``fragment`` (from net value and rate)."""
+    wanted = fragment.casefold()
+    total = Decimal(0)
+    for row in etree.fromstring(xml).iter("{*}FaWiersz"):
+        fields = {etree.QName(child).localname: (child.text or "").strip() for child in row}
+        rate = fields.get("P_12", "")
+        if wanted in fields.get("P_7", "").casefold() and rate.isdigit() and fields.get("P_11"):
+            net = _decimal(fields["P_11"], "P_11")
+            total += (net * Decimal(rate) / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    return total
 
 
 def to_cost_invoice(parsed: ParsedInvoice, ksef_number: str) -> CostInvoice:

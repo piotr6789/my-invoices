@@ -48,6 +48,7 @@ from myinvoices.domain.month import (
 )
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import LumpSumTaxEngine, Obligation, ObligationKind, TaxRules
+from myinvoices.services.cost_deduction import without_excluded_lines
 from myinvoices.services.errors import ServiceError
 
 
@@ -141,6 +142,7 @@ class MonthService:
     def _cost_lines(self, period: Period) -> list[CostLine]:
         _, default = self.settings.get()
         by_seller = self.deductions.all()
+        excluded = self.deductions.excluded_lines()
         lines: list[CostLine] = []
         for record in sorted(
             self.costs.for_period(period), key=lambda r: r.cost.acquired_on or period.first_day
@@ -151,6 +153,9 @@ class MonthService:
                 percent, source = by_seller[record.cost.seller_nip], "seller"
             else:
                 percent, source = default, "default"
+            if source != "invoice":
+                fragment = excluded.get(record.cost.seller_nip, "")
+                percent = without_excluded_lines(record, percent, fragment)
             lines.append(
                 CostLine(record, percent, source, replace(record.cost, deduction_percent=percent))
             )

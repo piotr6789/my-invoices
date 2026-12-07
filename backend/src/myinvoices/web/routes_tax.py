@@ -43,6 +43,7 @@ def _page(
         payments=list(reversed(ContributionPaymentRepository(session).all())),
         accounts=PayeeAccountRepository(session).all(),
         kinds=[(kind, OBLIGATION_TITLES[kind][0]) for kind in OBLIGATION_ORDER],
+        excluded_lines=DeductionRuleRepository(session).excluded_lines(),
         rules=sorted(
             (nip, percent, DeductionRuleRepository(session).notes().get(nip, ""))
             for nip, percent in DeductionRuleRepository(session).all().items()
@@ -152,9 +153,10 @@ def save_rule(
     seller_nip: Field,
     percent: Field,
     note: Annotated[str, Form()] = "",
+    excluded_line: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
     try:
-        TaxSettingsService(session).save_rule(seller_nip, percent, note)
+        TaxSettingsService(session).save_rule(seller_nip, percent, note, excluded_line)
     except ServiceError as error:
         return _fail(request, session, error)
     return _done()

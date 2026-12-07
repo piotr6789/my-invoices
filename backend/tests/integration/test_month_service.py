@@ -2,8 +2,10 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from myinvoices.db.models import CostInvoiceRow
 from myinvoices.db.repositories import CostRepository
 from myinvoices.db.tax_repositories import (
     DeductionRuleRepository,
@@ -16,6 +18,7 @@ from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.month import MonthStatus
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import ObligationKind, ZusEntry
+from myinvoices.services.cost_deduction import CostDeductionService
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.month import MonthService
@@ -315,3 +318,25 @@ def test_the_preview_shows_what_booking_would_compute(
     assert overview.preview
     assert overview.obligations == []
     assert service.overview(NOV).preview == []
+
+
+def test_a_seller_rule_can_leave_named_lines_out_of_the_deduction(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    october(db_session, world)
+    xml = (
+        b'<Faktura xmlns="urn:test"><Fa>'
+        b"<FaWiersz><P_7>Telecom services</P_7><P_11>95.00</P_11><P_12>23</P_12></FaWiersz>"
+        b"<FaWiersz><P_7>Non-telecom fee</P_7><P_11>5.00</P_11><P_12>23</P_12></FaWiersz>"
+        b"</Fa></Faktura>"
+    )
+    add_cost(db_session, ksef="T1", day="2026-10-21", vat="23.00", seller_nip="5000000004")
+    row = db_session.scalars(select(CostInvoiceRow)).one()
+    row.xml = xml
+    DeductionRuleRepository(db_session).set("5000000004", Decimal(100), "", "non-telecom")
+    service = MonthService(db_session, clock)
+    line = service.overview(OCT).costs[0]
+    assert line.cost.deductible_vat == pln("21.85")
+    assert CostDeductionService(db_session).effective(line.record) == line.effective_percent
+    service.set_cost_deduction("T1", Decimal(100))  # the invoice's own setting wins
+    assert service.overview(OCT).costs[0].cost.deductible_vat == pln("23.00")
