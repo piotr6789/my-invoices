@@ -54,10 +54,13 @@
     var flash = document.body.getAttribute("data-flash");
     if (flash) showToast(flash);
   });
+  document.addEventListener("page:ready", function (event) {
+    if (event.detail.flash) showToast(event.detail.flash);
+  });
 
   /* Count-up for headline values on first load. The server-rendered text is restored at the end,
      so the final figure is always exactly what the server computed. */
-  document.addEventListener("DOMContentLoaded", function () {
+  function countUp() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (document.documentElement.dataset.motion === "off") return;
     var format = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -74,7 +77,9 @@
         if (t < 1) requestAnimationFrame(tick);
       })(started);
     });
-  });
+  }
+  document.addEventListener("DOMContentLoaded", countUp);
+  document.addEventListener("page:ready", countUp);
 
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-theme-toggle]");

@@ -8,6 +8,7 @@
 
   var values = {};
   var sent = false;
+  var landed = location.pathname; // the measurements belong to the page that was loaded
 
   function observe(type, handler, options) {
     try {
@@ -43,7 +44,7 @@
     if (sent) return;
     sent = true;
     Object.keys(values).forEach(function (name) {
-      var body = JSON.stringify({ name: name, value: values[name], path: location.pathname });
+      var body = JSON.stringify({ name: name, value: values[name], path: landed });
       navigator.sendBeacon("/vitals", new Blob([body], { type: "application/json" }));
     });
   }

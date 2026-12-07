@@ -162,7 +162,7 @@ class MonthService:
         return lines
 
     def _in_period(self, period: Period) -> tuple[list[InvoiceRecord], list[InvoiceRecord]]:
-        everything = [r for r in self.invoices.search() if r.invoice.period == period]
+        everything = self.invoices.accounted_in(period)
         issued = [r for r in everything if r.invoice.is_issued]
         drafts = [r for r in everything if not r.invoice.is_issued]
         return issued, drafts

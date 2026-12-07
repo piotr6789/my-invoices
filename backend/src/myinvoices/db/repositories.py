@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, and_, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from myinvoices.db.models import (
     ContractorRow,
@@ -389,6 +389,29 @@ class InvoiceRepository:
         query = query.order_by(
             InvoiceRow.issue_date.desc(), InvoiceRow.number_seq.desc(), InvoiceRow.id.desc()
         )
+        return self._records(query)
+
+    def accounted_in(self, period: Period) -> list[InvoiceRecord]:
+        """Invoices of one accounting month (drafts included), newest first."""
+        query = (
+            select(InvoiceRow)
+            .where(
+                or_(
+                    InvoiceRow.issue_date.between(period.first_day, period.last_day),
+                    and_(
+                        InvoiceRow.correction_year == period.year,
+                        InvoiceRow.correction_month == period.month,
+                    ),
+                )
+            )
+            .order_by(
+                InvoiceRow.issue_date.desc(), InvoiceRow.number_seq.desc(), InvoiceRow.id.desc()
+            )
+        )
+        return [r for r in self._records(query) if r.invoice.period == period]
+
+    def _records(self, query: Select[InvoiceRow]) -> list[InvoiceRecord]:
+        query = query.options(selectinload(InvoiceRow.lines), selectinload(InvoiceRow.corrects))
         return [_invoice_from_row(r) for r in self.session.scalars(query)]
 
     def issued_numbers(self) -> list[InvoiceNumber]:

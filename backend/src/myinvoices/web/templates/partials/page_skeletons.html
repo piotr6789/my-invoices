@@ -1,0 +1,16 @@
+{# Placeholders that nav.js shows the moment a link is clicked, shaped like the destination. #}
+{% from "components/ui.html" import skeleton_table %}
+{% macro head() %}
+<header class="page-header" aria-hidden="true">
+  <div><span class="skeleton" style="display:block;width:14rem;height:1.75rem"></span><span class="skeleton skeleton--line" style="display:block;width:20rem;max-width:100%;margin-top:.75rem"></span></div>
+</header>
+<p class="visually-hidden" role="status">Wczytywanie strony</p>
+{% endmacro %}
+<template id="skeleton-dashboard">{{ head() }}{% include "partials/dashboard_skeleton.html" %}</template>
+<template id="skeleton-table">{{ head() }}<div class="card" aria-hidden="true">{{ skeleton_table(8, 6) }}</div></template>
+<template id="skeleton-cards">{{ head() }}<div class="screen" aria-hidden="true">
+  {% for _ in range(3) %}<div class="card" style="display:grid;gap:.75rem"><span class="skeleton skeleton--line" style="width:12rem"></span><span class="skeleton" style="height:1.5rem;width:9rem"></span><span class="skeleton skeleton--line" style="width:70%"></span><span class="skeleton skeleton--line" style="width:55%"></span></div>{% endfor %}
+</div></template>
+<template id="skeleton-form">{{ head() }}<div class="card" aria-hidden="true" style="display:grid;gap:1.25rem">
+  {% for _ in range(5) %}<div style="display:grid;gap:.5rem"><span class="skeleton skeleton--line" style="width:8rem"></span><span class="skeleton" style="height:2.75rem"></span></div>{% endfor %}
+</div></template>
