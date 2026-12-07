@@ -36,8 +36,8 @@
       {% if record.ksef.error %}<div><dt>Powód odrzucenia</dt><dd>{{ record.ksef.error }}</dd></div>{% endif %}
     </dl>
     <div class="actions">
-      {% if record.ksef.state in ("none", "rejected") and ksef_available %}
-      <form method="post" action="/invoices/{{ record.id }}/ksef/send"><button type="submit" class="btn btn--primary">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</button></form>
+      {% if record.ksef.state in ("none", "rejected") and ksef_available and ksef_sends %}
+      <a class="btn btn--primary" href="/invoices/{{ record.id }}/ksef/confirm">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</a>
       {% elif record.ksef.state == "pending" %}
       <form method="post" action="/invoices/{{ record.id }}/ksef/refresh"><button type="submit" class="btn">Sprawdź status</button></form>
       {% endif %}

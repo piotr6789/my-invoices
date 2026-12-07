@@ -30,6 +30,7 @@ _BUILD_MESSAGES = {
 
 class KsefSendService:
     def __init__(self, session: Session, client: KsefClient, clock: Callable[[], datetime]) -> None:
+        self.session = session
         self.invoices = InvoiceRepository(session)
         self.client = client
         self.clock = clock
@@ -66,11 +67,18 @@ class KsefSendService:
         try:
             reference = self.client.submit_invoice(xml)
         except KsefError as error:
-            raise ServiceError(f"KSeF niedostępny: {error}") from error
-        self.invoices.set_ksef_state(
+            raise ServiceError(
+                f"KSeF niedostępny: {error}",
+                "Zanim ponowisz, sprawdź w Aplikacji Podatnika KSeF, czy faktura tam nie dotarła.",
+            ) from error
+        pending = self.invoices.set_ksef_state(
             invoice_id, state="pending", reference=reference, sent_at=self.clock(), xml=xml
         )
-        return self.refresh(invoice_id)
+        self.session.commit()  # it has left: remember that whatever happens next
+        try:
+            return self.refresh(invoice_id)
+        except ServiceError:
+            return pending  # the status can be checked again later
 
     def refresh(self, invoice_id: int) -> InvoiceRecord:
         """Poll the submission and store the outcome (accepted with number, or rejected)."""

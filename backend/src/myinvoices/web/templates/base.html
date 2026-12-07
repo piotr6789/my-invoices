@@ -44,7 +44,7 @@
     </aside>
 
     <main id="main" class="content">
-      <div class="env-banner" role="note">{% if demo_mode %}TRYB DEMO: dane syntetyczne w osobnej bazie · {% endif %}{% if sample_data %}Ten ekran pokazuje dane przykładowe · {% endif %}KSeF: tryb {{ ksef_env }}, nic nie jest wysyłane</div>
+      <div class="env-banner" role="note">{% if demo_mode %}TRYB DEMO: dane syntetyczne w osobnej bazie · {% endif %}{% if sample_data %}Ten ekran pokazuje dane przykładowe · {% endif %}{% if ksef_env == "fake" %}KSeF: tryb fake, nic nie jest wysyłane{% else %}KSeF: {{ "PRODUKCJA" if ksef_env == "prod" else "tryb " ~ ksef_env }}, {% if ksef_sends %}wysyłka włączona, każdą fakturę potwierdzasz osobno{% else %}wysyłka wyłączona{% endif %}{% endif %}</div>
       <div class="topbar">
         <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-bg" width="32" height="32" rx="9"/><path class="bm-page" d="M10 6.5h9l5.5 5.5v13.5a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1v-18a1 1 0 0 1 1-1z"/><path class="bm-fold" d="M19 6.5V11a1 1 0 0 0 1 1h4.5z"/><path class="bm-line" d="M12.5 17h7M12.5 20.5h4.5" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>MyInvoices</a>
         {% include "partials/theme_toggle.html" %}

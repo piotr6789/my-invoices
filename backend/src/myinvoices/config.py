@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     ksef_nip: str | None = Field(default=None, description="NIP used as the KSeF context")
     ksef_allow_send: bool = Field(
         default=False,
-        description="Allow sending invoices; honoured on the TEST environment only (never PROD)",
+        description="Allow sending invoices (TEST, or PROD from the production app)",
     )
     ksef_sync_on_start: bool = Field(
         default=True, description="Fetch purchase invoices from KSeF once when the app starts"

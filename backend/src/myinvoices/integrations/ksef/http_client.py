@@ -15,6 +15,7 @@ Flow (docs/04-ksef.md): ``/auth/challenge`` -> RSA-OAEP encrypted ``token|timest
 from __future__ import annotations
 
 import base64
+import contextlib
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -307,7 +308,7 @@ class HttpKsefClient:
             raise KsefError(f"downloading invoice failed: {_describe(response)}")
         return response.content
 
-    # -- sending (disabled unless explicitly enabled; mocked tests only) -----------------------
+    # -- sending (disabled unless explicitly enabled) ---------------------------------------
     def submit_invoice(self, xml: bytes) -> str:
         if not self._allow_send:
             raise KsefSendingDisabledError("sending invoices to KSeF is disabled")
@@ -342,10 +343,12 @@ class HttpKsefClient:
             ),
             "sending the invoice",
         )
-        close = self._authorized("POST", f"/sessions/online/{session_ref}/close")
-        if close.status_code >= 400:
-            raise KsefError(f"closing the session failed: {_describe(close)}")
-        return f"{session_ref}/{sent['referenceNumber']}"
+        reference = f"{session_ref}/{sent['referenceNumber']}"
+        # The invoice is already with KSeF: a failed close must not lose its reference (an
+        # unclosed session expires by itself).
+        with contextlib.suppress(KsefError):
+            self._authorized("POST", f"/sessions/online/{session_ref}/close")
+        return reference
 
     def get_submission_status(self, reference: str) -> SubmissionStatus:
         session_ref, _, invoice_ref = reference.partition("/")

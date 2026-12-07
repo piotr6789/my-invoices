@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from threading import Lock
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Query, Request
@@ -31,6 +32,8 @@ from myinvoices.web.forms import (
 from myinvoices.web.render import render
 
 router = APIRouter(include_in_schema=False)
+
+_SEND_LOCK = Lock()  # one submission at a time: a double click must not send twice
 
 PeriodParam = Annotated[str, Query(pattern=r"^(\d{4}-\d{2})?$")]
 IdParam = Annotated[str, Query(pattern=r"^\d*$")]
@@ -329,19 +332,47 @@ def invoice_correct(
     return _redirect(f"/invoices/{draft.id}", "draft_saved")
 
 
-@router.post("/invoices/{invoice_id}/ksef/send", response_model=None)
-def invoice_ksef_send(
-    request: Request, session: DbSession, invoice_id: int
+@router.get("/invoices/{invoice_id}/ksef/confirm", response_model=None)
+def invoice_ksef_confirm(
+    request: Request, session: DbSession, today: Today, invoice_id: int
 ) -> HTMLResponse | RedirectResponse:
+    """What is about to leave, before it leaves."""
     record = _invoicing(request, session).get(invoice_id)
     if record is None:
         return _not_found(request)
-    try:
-        _ksef(request, session).send(invoice_id)
-    except ServiceError as error:
-        session.rollback()
-        return _detail(request, record, error.messages, status_code=400)
-    session.commit()
+    if not record.invoice.is_issued or record.ksef.state not in ("none", "rejected"):
+        return RedirectResponse(f"/invoices/{invoice_id}", status_code=303)
+    return render(
+        request,
+        "pages/ksef_confirm.html",
+        active="invoices",
+        page_title="Wysyłka do KSeF",
+        record=record,
+        invoice=record.invoice,
+        totals=record.invoice.totals,
+        today=today,
+    )
+
+
+@router.post("/invoices/{invoice_id}/ksef/send", response_model=None)
+def invoice_ksef_send(
+    request: Request,
+    session: DbSession,
+    invoice_id: int,
+    confirm: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    with _SEND_LOCK:
+        record = _invoicing(request, session).get(invoice_id)
+        if record is None:
+            return _not_found(request)
+        if confirm != "yes":
+            return RedirectResponse(f"/invoices/{invoice_id}/ksef/confirm", status_code=303)
+        try:
+            _ksef(request, session).send(invoice_id)
+        except ServiceError as error:
+            session.rollback()
+            return _detail(request, record, error.messages, status_code=400)
+        session.commit()
     return _redirect(f"/invoices/{invoice_id}", "ksef_sent")
 
 
