@@ -12,6 +12,7 @@
   /* Which placeholder resembles the destination. */
   function kind(path) {
     if (path === "/" || path === "/reports") return "dashboard";
+    if (path === "/settings/guide") return "cards";
     if (path === "/invoices" || path === "/contractors" || path === "/costs") return "table";
     if (/\/(new|edit)$|^\/settings|^\/contractors\//.test(path)) return "form";
     return "cards";

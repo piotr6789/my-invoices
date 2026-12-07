@@ -151,3 +151,10 @@
 .card--form > p.muted { max-width: 60rem; }
 .card--form .empty-state { padding: var(--space-5); }
 .card--form .table td form { display: inline; }
+
+/* Month-closing instructions: readable line length, numbered steps. */
+.guide { max-width: 52rem; }
+.guide .steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; line-height: 1.6; }
+.guide ol.steps { list-style: decimal; }
+.guide ul.steps { list-style: disc; }
+.guide .muted { margin-top: var(--space-3); }
