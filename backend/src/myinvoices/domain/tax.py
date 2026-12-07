@@ -129,15 +129,34 @@ SAMPLE_RULES = TaxRules(
 )
 
 
+def _easter_sunday(year: int) -> date:
+    """Gregorian Easter (anonymous computus)."""
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    leap = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    month, day = divmod(h + leap - 7 * ((a + 11 * h + 22 * leap) // 451) + 114, 31)
+    return date(year, month, day + 1)
+
+
+def is_public_holiday(day: date) -> bool:
+    """Polish statutory days off; Christmas Eve is one since 2025."""
+    fixed = {(1, 1), (1, 6), (5, 1), (5, 3), (8, 15), (11, 1), (11, 11), (12, 25), (12, 26)}
+    if day.year >= 2025:
+        fixed.add((12, 24))
+    easter = _easter_sunday(day.year)
+    movable = {easter + timedelta(days=offset) for offset in (0, 1, 49, 60)}
+    return (day.month, day.day) in fixed or day in movable
+
+
 def next_business_day(day: date) -> date:
-    """Move a weekend date to Monday. Public holidays are not modelled yet (unverified)."""
-    while day.weekday() >= 5:
+    """Move a weekend or public holiday to the next working day."""
+    while day.weekday() >= 5 or is_public_holiday(day):
         day += timedelta(days=1)
     return day
 
 
 def due_date(period: Period, day: int) -> date:
-    """Day ``day`` of the month after ``period``, moved off weekends."""
+    """Day ``day`` of the month after ``period``, moved off weekends and holidays."""
     following = period.next
     return next_business_day(date(following.year, following.month, day))
 
@@ -175,7 +194,9 @@ class LumpSumTaxEngine:
         # The advance and the VAT balance are rounded to full zloty, like inFakt does (verified for
         # the advance on the owner's October figures); ZUS keeps its grosze.
         income_tax, income_parts = self._income_tax(period, invoices)
-        vat7 = (output_vat - input_vat).rounded(0 if rules.round_vat else 2)
+        # JPK_V7 declares output and input VAT in whole zloty each and subtracts those.
+        digits = 0 if rules.round_vat else 2
+        vat7 = output_vat.rounded(digits) - input_vat.rounded(digits)
         zus = zus_entry_for(rules, period)
         zus_amount = zus.total if zus else rules.zus_monthly.rounded(2)
         amounts = {

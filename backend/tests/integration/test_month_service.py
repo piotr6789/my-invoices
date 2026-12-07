@@ -210,7 +210,7 @@ def test_vat_deduction_can_be_set_per_invoice_per_seller_and_by_default(
     assert (lines["K3"].effective_percent, lines["K3"].source) == (Decimal(0), "invoice")
     service.complete(OCT)
     vat7 = next(o for o in service.book(OCT).revision.obligations if o.kind is ObligationKind.VAT7)
-    assert vat7.amount == pln("4370")  # 4 519,50 - 100 - 50 - 0 = 4 369,50 rounded
+    assert vat7.amount == pln("4370")  # 4 520 (rounded 4 519,50) - 150
 
 
 def test_a_calibrated_month_with_the_real_rule_set_matches_the_expected_vat7(
@@ -232,8 +232,8 @@ def test_a_calibrated_month_with_the_real_rule_set_matches_the_expected_vat7(
     service = MonthService(db_session, clock)
     service.complete(OCT)
     vat7 = next(o for o in service.book(OCT).revision.obligations if o.kind is ObligationKind.VAT7)
-    # 4 519,50 - (163,06 + 16,00 + 24,00 + 0,00 + 60,00) = 4 256,44 -> 4 256
-    assert vat7.amount == pln("4256")
+    # 4 519,50 -> 4 520; 163,06 + 16 + 24 + 0 + 60 = 263,06 -> 263; 4 520 - 263 = 4 257
+    assert vat7.amount == pln("4257")
 
 
 def test_changing_a_deduction_after_booking_asks_for_a_new_revision(

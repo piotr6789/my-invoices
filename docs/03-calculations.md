@@ -43,15 +43,15 @@ Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values
 | Obligation | Rule in the engine | Confidence |
 |---|---|---|
 | Income tax advance (ryczałt) | Per invoice **line** rate (default `income_tax_rate`). Base of every rate = revenue − social contributions − 50% of health contributions (shared between rates by revenue; contributions actually paid in the month, entered from the eZUS history, otherwise the previous month's scheduled ZUS counts as paid this month), **rounded half-up to whole złoty**; tax = Σ base × rate (grosze), the sum rounded half-up to whole złoty. Costs do **not** reduce it | read off 29 months of inFakt statements and matching them to the grosz; the payment months of contributions are still unconfirmed (unverified) |
-| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, rounded half-up to the grosz. A negative result is an overpayment (`payable` = 0) | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
+| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, output and input VAT each rounded half-up to whole złoty before subtracting, as JPK_V7 declares them (matches the October and November 2026 files apart from one telephone invoice). A negative result is an overpayment (`payable` = 0) | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
 | ZUS | A fixed monthly amount from configuration (sample 2 400 zł; health contribution folded in) | unverified |
-| Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend date moves to Monday. Public holidays are not modelled | unverified |
+| Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend or Polish public holiday moves to the next working day | unverified |
 | Payee accounts | Configuration only (never in code or the repo) | design |
 | Health contribution bracket tracker (`health_bracket.py`) | Revenue of the year (net, by issue month) against the thresholds 60 000 / 300 000 zl; 2026 monthly health contribution I 498,35, II 830,58, III 1 495,04 (II and III quoted by the owner's accountant, I derived as 60% of the same base); crossing month projected from the average monthly revenue so far. Informational only: the annual settlement amount comes from eZUS | II and III confirmed by the accountant e-mail, I and the projection unverified |
 
 Open questions for the owner: the real ryczałt rate(s), the ZUS and health-contribution variant,
 whether the health contribution depends on revenue brackets, the meaning of "PPE", the correct
-period of a cost invoice for VAT deduction, and holiday handling (`docs/OPEN-QUESTIONS.md`). Owner accepted weekend-only due-date shifting for now.
+period of a cost invoice for VAT deduction (`docs/OPEN-QUESTIONS.md`).
 
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
