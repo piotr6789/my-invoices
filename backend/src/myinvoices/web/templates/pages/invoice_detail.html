@@ -90,7 +90,7 @@
     <p class="muted">Wystawionej faktury nie można zmienić. Błąd naprawia faktura korygująca.</p>
     <form method="post" action="/invoices/{{ record.id }}/correct" autocomplete="off">
       <div class="form-grid">
-        <div class="field"><label for="c-reason">Przyczyna korekty</label><input id="c-reason" class="input" name="reason" maxlength="300" required></div>
+        <div class="field"><label for="c-reason">Przyczyna korekty</label><input id="c-reason" class="input" name="reason" value="{{ typed('/invoices/' ~ record.id ~ '/correct', 'reason') }}" maxlength="300" required></div>
         <div class="field"><label for="c-kind">Rodzaj</label><select id="c-kind" class="input" name="kind">
           <option value="mistake">Błąd na fakturze (miesiąc oryginału)</option>
           <option value="change">Zmiana po wystawieniu, np. rabat (bieżący miesiąc)</option>

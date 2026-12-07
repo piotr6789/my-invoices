@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Private, local-first invoicing and tax overview app with KSeF integration"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.121",
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2.6",
     "structlog>=24.4",

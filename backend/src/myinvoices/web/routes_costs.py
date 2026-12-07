@@ -103,13 +103,21 @@ def costs_fetch(request: Request, session: DbSession) -> HTMLResponse:
         new_numbers=result.new_numbers if result and result.ok else (),
         **_table_context(session, "all"),
     )
-    response.headers["HX-Trigger"] = json.dumps({"toast": message})
+    response.headers["HX-Trigger"] = json.dumps({"toast": message, "toastTone": _tone(result)})
     return response
 
 
-def _toggle_response(request: Request, session: DbSession, kind: str, message: str) -> HTMLResponse:
+def _tone(result: SyncResult | None) -> str:
+    if result is not None and not result.ok:
+        return "error"
+    return "warning" if result is None or result.problems else "success"
+
+
+def _toggle_response(
+    request: Request, session: DbSession, kind: str, message: str, tone: str = "success"
+) -> HTMLResponse:
     response = render(request, "partials/costs_table.html", **_table_context(session, kind))
-    response.headers["HX-Trigger"] = json.dumps({"toast": message})
+    response.headers["HX-Trigger"] = json.dumps({"toast": message, "toastTone": tone})
     return response
 
 
@@ -126,7 +134,7 @@ def costs_include(
     try:
         CostDeductionService(session).set_included(ksef_number, on)
     except ServiceError as error:
-        return _toggle_response(request, session, kind, str(error))
+        return _toggle_response(request, session, kind, str(error), "error")
     return _toggle_response(
         request,
         session,
@@ -145,7 +153,7 @@ def costs_exclude_seller(
     try:
         CostDeductionService(session).exclude_seller(ksef_number)
     except ServiceError as error:
-        return _toggle_response(request, session, kind, str(error))
+        return _toggle_response(request, session, kind, str(error), "error")
     return _toggle_response(
         request, session, kind, "Faktury tego sprzedawcy nie będą rozliczane (zasada zapisana)"
     )

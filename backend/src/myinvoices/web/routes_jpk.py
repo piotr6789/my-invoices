@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from myinvoices.domain.period import Period
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.jpk import PROFILE_FIELDS, JpkFile, JpkService
-from myinvoices.web.deps import DbSession, Now, Today
+from myinvoices.web.deps import DbSession, Now, Today, keep_form
 from myinvoices.web.render import render
 
-router = APIRouter(include_in_schema=False)
+router = APIRouter(include_in_schema=False, dependencies=[Depends(keep_form)])
 
 PeriodParam = Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 OptionalPeriod = Annotated[str, Query(pattern=r"^(\d{4}-(0[1-9]|1[0-2]))?$")]

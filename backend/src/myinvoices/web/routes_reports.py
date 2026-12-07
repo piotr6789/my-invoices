@@ -7,7 +7,7 @@ import io
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Form, Path, Query, Request
+from fastapi import APIRouter, Depends, Form, Path, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from myinvoices.domain.money import Money
@@ -16,10 +16,10 @@ from myinvoices.services.annual import AnnualService
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.reports import MonthFigures, ReportService, Totals, totals_of
 from myinvoices.web.charts import bar_chart, donut
-from myinvoices.web.deps import DbSession, Now, Today
+from myinvoices.web.deps import DbSession, Now, Today, keep_form
 from myinvoices.web.render import render
 
-router = APIRouter(include_in_schema=False)
+router = APIRouter(include_in_schema=False, dependencies=[Depends(keep_form)])
 
 REPORT_VIEWS = (("year", "Rok"), ("month", "Miesiąc"))
 ViewParam = Annotated[str, Query(pattern="^(year|month)$")]

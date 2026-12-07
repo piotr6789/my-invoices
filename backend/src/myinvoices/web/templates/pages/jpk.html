@@ -39,7 +39,7 @@
   <section class="card card--form" aria-labelledby="h-fa">
     <h2 id="h-fa" class="card-head">JPK_FA: faktury sprzedaży</h2>
     <p class="muted">Tylko na żądanie urzędu.</p>
-    <form method="get" action="/jpk/fa.xml">
+    <form method="get" action="/jpk/fa.xml" data-download>
       <div class="form-grid">
         <div class="field"><label for="fa-start">Od miesiąca</label><input id="fa-start" class="input" type="month" name="start" value="{{ year }}-01" required></div>
         <div class="field"><label for="fa-end">Do miesiąca</label><input id="fa-end" class="input" type="month" name="end" value="{{ period_key }}" required></div>
@@ -54,7 +54,7 @@
     <form method="post" action="/jpk" autocomplete="off">
       <div class="form-grid">
         {% for key, label, required in fields %}
-        <div class="field"><label for="p-{{ key }}">{{ label }}</label><input id="p-{{ key }}" class="input" name="{{ key }}" value="{{ profile.get(key, '') }}" {% if required %}required{% endif %}></div>
+        <div class="field"><label for="p-{{ key }}">{{ label }}</label><input id="p-{{ key }}" class="input" name="{{ key }}" value="{{ typed('/jpk', key, profile.get(key, '')) }}" {% if required %}required{% endif %}></div>
         {% endfor %}
       </div>
       <p><button class="btn btn--primary" type="submit">Zapisz</button></p>

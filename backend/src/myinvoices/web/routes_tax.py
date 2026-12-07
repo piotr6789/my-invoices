@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from myinvoices.db.tax_repositories import (
@@ -17,11 +17,11 @@ from myinvoices.db.tax_repositories import (
 from myinvoices.domain.tax import OBLIGATION_ORDER, ObligationKind
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.tax_settings import TaxSettingsService
-from myinvoices.web.deps import DbSession
+from myinvoices.web.deps import DbSession, keep_form
 from myinvoices.web.render import render
 from myinvoices.web.routes_month import OBLIGATION_TITLES
 
-router = APIRouter(include_in_schema=False)
+router = APIRouter(include_in_schema=False, dependencies=[Depends(keep_form)])
 
 Field = Annotated[str, Form()]
 
@@ -94,7 +94,8 @@ def save_accounts(
         )
     except ServiceError as error:
         return _fail(request, session, error)
-    return _done()
+    complete = all(value.strip() for value in (zus, income_tax, vat7))
+    return _done("settings_saved" if complete else "accounts_partial")
 
 
 @router.post("/settings/taxes/zus", response_model=None)
@@ -121,7 +122,7 @@ def delete_zus(
         TaxSettingsService(session).delete_zus(month)
     except ServiceError as error:
         return _fail(request, session, error)
-    return _done()
+    return _done("deleted")
 
 
 @router.post("/settings/taxes/payments", response_model=None)
@@ -143,7 +144,7 @@ def add_payment(
 @router.post("/settings/taxes/payments/delete", response_model=None)
 def delete_payment(session: DbSession, payment_id: Annotated[int, Form()]) -> RedirectResponse:
     TaxSettingsService(session).delete_payment(payment_id)
-    return _done()
+    return _done("deleted")
 
 
 @router.post("/settings/taxes/rules", response_model=None)
@@ -165,4 +166,4 @@ def save_rule(
 @router.post("/settings/taxes/rules/delete", response_model=None)
 def delete_rule(session: DbSession, seller_nip: Field) -> RedirectResponse:
     TaxSettingsService(session).delete_rule(seller_nip)
-    return _done()
+    return _done("deleted")

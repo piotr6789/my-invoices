@@ -43,7 +43,7 @@
     page.replaceChildren.apply(page, Array.prototype.slice.call(next.childNodes));
     page.removeAttribute("aria-busy");
     if (window.htmx) window.htmx.process(page);
-    document.dispatchEvent(new CustomEvent("page:ready", { detail: { flash: doc.body.dataset.flash } }));
+    document.dispatchEvent(new CustomEvent("page:ready", { detail: { flash: doc.body.dataset.flash, level: doc.body.dataset.flashLevel } }));
   }
 
   function visit(url, push) {

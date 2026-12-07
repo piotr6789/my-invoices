@@ -24,7 +24,7 @@
   <script src="{{ asset('js/nav.js') }}" defer></script>
   <script src="{{ asset('js/vitals.js') }}" defer></script>
 </head>
-<body{% if flash %} data-flash="{{ flash }}"{% endif %}>
+<body{% if flash %} data-flash="{{ flash }}" data-flash-level="{{ flash_level }}"{% endif %}>
   <a class="skip-link" href="#main">Przejdź do treści</a>
   {% include "partials/icons.html" %}
 
