@@ -36,6 +36,7 @@ from myinvoices.integrations.ksef.crypto import (
     public_key_from_certificate,
     sha256_base64,
 )
+from myinvoices.integrations.ksef.xades import KsefCertificate
 
 BASE_URLS = {
     "test": "https://api-test.ksef.mf.gov.pl/v2",
@@ -83,8 +84,9 @@ class HttpKsefClient:
         self,
         environment: str,
         nip: str,
-        token: str,
+        token: str | None = None,
         *,
+        certificate: KsefCertificate | None = None,
         http: httpx.Client | None = None,
         clock: Callable[[], datetime] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -93,7 +95,10 @@ class HttpKsefClient:
     ) -> None:
         if environment not in BASE_URLS:
             raise ValueError(f"unknown KSeF environment {environment!r}")
+        if not token and certificate is None:
+            raise ValueError("a KSeF token or certificate is required")
         self.environment = environment
+        self._certificate = certificate
         self._nip = nip
         self._token = token
         self._http = http or httpx.Client(base_url=BASE_URLS[environment], timeout=30.0)
@@ -111,9 +116,16 @@ class HttpKsefClient:
 
     # -- plumbing ------------------------------------------------------------------------------
     def _request(
-        self, method: str, path: str, *, bearer: str | None = None, **kwargs: Any
+        self,
+        method: str,
+        path: str,
+        *,
+        bearer: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
     ) -> httpx.Response:
         headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+        headers |= extra_headers or {}
         for attempt in range(RATE_LIMIT_RETRIES + 1):
             wait = self._min_interval - (time.monotonic() - self._last_call)
             if wait > 0:
@@ -160,12 +172,25 @@ class HttpKsefClient:
         return self._keys[usage]
 
     # -- authentication ------------------------------------------------------------------------
-    def _authenticate(self) -> None:
+    def _start_authentication(self) -> dict[str, Any]:
+        """Prove who we are: with the certificate when there is one, otherwise with the token."""
         challenge = self._json(self._request("POST", "/auth/challenge"), "auth challenge")
+        if self._certificate is not None:
+            signed = self._certificate.sign_auth_request(challenge["challenge"], self._nip)
+            return self._json(
+                self._request(
+                    "POST",
+                    "/auth/xades-signature",
+                    content=signed,
+                    extra_headers={"Content-Type": "application/xml"},
+                ),
+                "authentication",
+            )
+        assert self._token is not None  # noqa: S101 - guaranteed by __init__
         encrypted = encrypt_ksef_token(
             self._token, int(challenge["timestampMs"]), self._public_key("KsefTokenEncryption")
         )
-        started = self._json(
+        return self._json(
             self._request(
                 "POST",
                 "/auth/ksef-token",
@@ -177,6 +202,9 @@ class HttpKsefClient:
             ),
             "authentication",
         )
+
+    def _authenticate(self) -> None:
+        started = self._start_authentication()
         auth_token = started["authenticationToken"]["token"]
         reference = started["referenceNumber"]
         for _ in range(AUTH_POLL_ATTEMPTS):

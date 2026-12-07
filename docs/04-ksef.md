@@ -167,3 +167,12 @@ on the owner's machine (never in the repo). Nothing below contains real names, N
 ### Received numbers with a non-matching checksum (tested on real data, confidence: observed)
 
 Nine FA(2) invoices from early 2025, delivered by KSeF itself, carry numbers whose last two hex digits do not equal the CRC-8 described above. Numbers KSeF delivers are trusted by their source: the cost sync checks their shape and date but not the checksum (`KsefNumber.parse(..., verify_checksum=False)`). Typed or user-supplied numbers are still fully verified.
+
+## KSeF certificate login (2026-12-07, `verified` on PROD, read-only)
+- The app logs in with a KSeF authentication certificate (EC P-256) instead of a token: the same XAdES
+  request as on TEST, signed with `ecdsa-sha256` (`integrations/ksef/xades.py`). Tokens stay supported.
+- Configuration, all in the local `.env`: `MYINVOICES_KSEF_ENV=prod`, `MYINVOICES_KSEF_NIP`,
+  `MYINVOICES_KSEF_CERT_FILE` and `MYINVOICES_KSEF_KEY_FILE` (relative to `data/`),
+  `MYINVOICES_KSEF_KEY_PASSWORD`. Sending is refused on PROD whatever the configuration says.
+- Compose no longer sets `MYINVOICES_KSEF_ENV`: its `environment` entry overrode the `.env` file.
+- Switching from `fake` to a real environment: reset the sync high water mark, the fake client moves it.

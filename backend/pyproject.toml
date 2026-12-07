@@ -18,6 +18,7 @@ dependencies = [
     "lxml>=6.2.1",
     "httpx>=0.29.0",
     "cryptography>=50.0.2",
+    "signxml>=4",
 ]
 
 [dependency-groups]

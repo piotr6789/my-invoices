@@ -26,7 +26,8 @@ services:
       MYINVOICES_ENV: ${MYINVOICES_ENV:-prod}
       MYINVOICES_LOG_LEVEL: ${MYINVOICES_LOG_LEVEL:-INFO}
       MYINVOICES_DEMO_MODE: ${MYINVOICES_DEMO_MODE:-false}
-      MYINVOICES_KSEF_ENV: ${MYINVOICES_KSEF_ENV:-fake}
+      # KSeF settings are not set here: they come from the .env file only (the app defaults to the
+      # fake client), because an entry here would silently override the file.
     # Monitoring is done by the central hub (github.com/piotr6789/my-monitoring): its Prometheus
     # scrapes /metrics over the shared `monitoring` network under the alias below, and its Alloy
     # ships this container's logs because of the labels. The alias and the `app` label follow the

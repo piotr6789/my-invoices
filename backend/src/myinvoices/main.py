@@ -17,6 +17,7 @@ from myinvoices.integrations.ksef.factory import (
     build_ksef_client,
 )
 from myinvoices.integrations.ksef.fake import FakeKsefClient
+from myinvoices.integrations.ksef.xades import CertificateError, KsefCertificate
 from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
@@ -53,6 +54,22 @@ async def run_scheduled_backups(settings: Settings, clock: Callable[[], datetime
         except BackupError:
             logger.exception("backup_failed")
         await asyncio.sleep(BACKUP_CHECK_SECONDS)
+
+
+def _load_ksef_certificate(settings: Settings) -> KsefCertificate | None:
+    """The configured KSeF certificate, or None (a broken one is logged, never fatal)."""
+    if not settings.ksef_cert_file or not settings.ksef_key_file:
+        return None
+    password = settings.ksef_key_password
+    try:
+        return KsefCertificate.load(
+            settings.data_dir / settings.ksef_cert_file,
+            settings.data_dir / settings.ksef_key_file,
+            password.get_secret_value() if password else None,
+        )
+    except (CertificateError, ValueError) as error:
+        structlog.get_logger("myinvoices").warning("ksef_certificate_unusable", reason=str(error))
+        return None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -121,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.clock,
             token=settings.ksef_token.get_secret_value() if settings.ksef_token else None,
             nip=settings.ksef_nip,
+            certificate=_load_ksef_certificate(settings),
             allow_send=settings.ksef_allow_send,
         )
     except KsefEnvironmentNotEnabledError:
