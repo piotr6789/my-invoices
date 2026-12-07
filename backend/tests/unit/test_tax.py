@@ -57,7 +57,7 @@ def test_obligations_come_in_a_fixed_order_with_accounts_and_due_dates() -> None
 
 def test_due_dates_move_off_weekends() -> None:
     assert due_date(NOV, 20) == date(2026, 12, 21)  # 20 Dec 2026 is a Sunday
-    assert due_date(NOV, 25) == date(2026, 12, 25)
+    assert due_date(NOV, 25) == date(2026, 12, 28)  # Christmas, then the weekend
     assert next_business_day(date(2026, 12, 19)) == date(2026, 12, 21)
     assert next_business_day(date(2026, 12, 21)) == date(2026, 12, 21)
     assert due_date(Period(2026, 12), 20) == date(2027, 1, 20)
@@ -185,3 +185,18 @@ def test_cost_deduction_percent_is_validated_and_deducts_to_the_grosz() -> None:
         replace(cost_invoice(OCT), deduction_percent=Decimal(101))
     odd = replace(cost_invoice(OCT, vat="23.01"), deduction_percent=Decimal(50))
     assert odd.deductible_vat == pln("11.51")
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (date(2026, 12, 25), date(2026, 12, 28)),  # Christmas on Friday, then the weekend
+        (date(2026, 4, 6), date(2026, 4, 7)),  # Easter Monday
+        (date(2026, 6, 4), date(2026, 6, 5)),  # Corpus Christi
+        (date(2027, 1, 6), date(2027, 1, 7)),  # Epiphany
+        (date(2025, 12, 24), date(2025, 12, 29)),  # Christmas Eve is a day off since 2025
+        (date(2024, 12, 24), date(2024, 12, 24)),
+    ],
+)
+def test_due_dates_move_off_public_holidays(day: date, expected: date) -> None:
+    assert next_business_day(day) == expected
