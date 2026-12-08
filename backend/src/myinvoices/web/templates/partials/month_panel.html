@@ -171,7 +171,7 @@
       <thead><tr><th>Rewizja</th><th>Zaksięgowano</th><th class="num-col">Faktur sprzedaży</th><th class="num-col">Faktur kosztowych</th></tr></thead>
       <tbody>
         {% for r in o.history|reverse %}
-        <tr><td class="cell-main">{{ r.number }}</td><td class="num">{{ r.booked_at.date()|date }} {{ r.booked_at.strftime("%H:%M") }}</td><td class="num-col num">{{ r.invoice_numbers|length }}</td><td class="num-col num">{{ r.cost_ids|length }}</td></tr>
+        <tr><td class="cell-main">{{ r.number }}</td><td class="num">{{ r.booked_at|datetime }}</td><td class="num-col num">{{ r.invoice_numbers|length }}</td><td class="num-col num">{{ r.cost_ids|length }}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

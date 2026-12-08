@@ -13,6 +13,6 @@
 {% elif last_run.problems %}
   <span class="pill pill--warn pill--dot" title="{{ last_run.problems|join(' | ') }}">Nie sparsowano faktur: {{ last_run.problems|length }} · {{ last_run.new }} now.</span>
 {% else %}
-  <span class="pill pill--primary pill--dot">Ostatnia synchronizacja: {{ last_run.finished_at.astimezone().strftime("%d.%m.%Y %H:%M") }} · {{ last_run.new }} now.</span>
+  <span class="pill pill--primary pill--dot">Ostatnia synchronizacja: {{ last_run.finished_at|datetime }} · {{ last_run.new }} now.</span>
 {% endif %}
 </span>

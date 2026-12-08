@@ -2,9 +2,9 @@
 
 import argparse
 import sys
-from datetime import datetime
 from pathlib import Path
 
+from myinvoices import localtime
 from myinvoices.config import get_settings
 from myinvoices.services.backup import (
     BackupError,
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     backup_dir = settings.data_dir / "backups"
-    now = datetime.now().astimezone()
+    now = localtime.now()
     try:
         if args.command == "create":
             info = create_backup(settings.db_path, backup_dir, now)
