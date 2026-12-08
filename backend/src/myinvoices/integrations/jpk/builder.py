@@ -115,7 +115,12 @@ class VatSummary:
         return self.fields.get(53, 0)
 
 
-def summarize(sales: Sequence[SalesDocument], purchases: Sequence[PurchaseDocument]) -> VatSummary:
+def summarize(
+    sales: Sequence[SalesDocument],
+    purchases: Sequence[PurchaseDocument],
+    carried: int = 0,
+) -> VatSummary:
+    """``carried`` is the previous declaration's surplus to be carried forward (its P_62)."""
     totals: dict[int, Decimal] = {}
     for document in sales:
         for rate in document.rates:
@@ -131,7 +136,9 @@ def summarize(sales: Sequence[SalesDocument], purchases: Sequence[PurchaseDocume
     if purchases:
         fields[42] = _whole(_total([p.net for p in purchases]))
         fields[43] = _whole(_total([p.vat for p in purchases]))
-    fields[48] = fields.get(43, 0)
+    if carried:
+        fields[39] = carried
+    fields[48] = carried + fields.get(43, 0)
     balance = fields[38] - fields[48]
     fields[51] = max(balance, 0)
     if balance < 0:
@@ -148,8 +155,9 @@ def build_v7m(
     *,
     created_at: datetime,
     correction: bool = False,
+    carried: int = 0,
 ) -> bytes:
-    summary = summarize(sales, purchases)
+    summary = summarize(sales, purchases, carried)
     w = _Writer(V7M_NS, V7M_ETD)
 
     header = w.node(w.root, "Naglowek")

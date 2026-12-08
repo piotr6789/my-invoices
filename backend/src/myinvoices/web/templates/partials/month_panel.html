@@ -10,6 +10,8 @@
     {% endfor %}
   </ol>
 
+  {% if closing %}{% include "partials/closing.html" %}{% endif %}
+
   {% if status == "needs_rebooking" %}
   <div class="notice" role="status">Od ostatniego księgowania zmieniły się dane miesiąca (np. nowa faktura kosztowa lub zmiana odliczenia VAT). Zaksięguj miesiąc ponownie, aby skorygować podatki.</div>
   {% endif %}
@@ -58,7 +60,7 @@
         <tbody>
           {% for c in o.costs %}{% set cost = c.record.cost %}
           <tr>
-            <td><div class="cell-main">{{ cost.seller_name }}</div><div class="cell-sub">{{ cost.number }} · KSeF …{{ cost.ksef_number[-7:] }}</div></td>
+            <td><div class="cell-main">{{ cost.seller_name }}</div><div class="cell-sub">{{ cost.number }} · KSeF …{{ cost.ksef_number[-7:] }}</div>{% if c.record.cash_method %}<span class="pill pill--warn">metoda kasowa</span>{% endif %}</td>
             <td class="num-col num">{{ cost.net|money }}</td>
             <td class="num-col num">{{ cost.vat|money }}</td>
             <td>
@@ -79,6 +81,10 @@
     </div>
   </section>
 
+  {% if o.costs|selectattr("record.cash_method")|list %}
+  <div class="notice notice--info">Przy fakturach z oznaczeniem „metoda kasowa” VAT można odliczyć najwcześniej w miesiącu, w którym je zapłacisz. Aplikacja nie zna daty zapłaty i liczy je w miesiącu otrzymania: jeśli taką fakturę płacisz dopiero w następnym miesiącu, sprawdź to przed wysłaniem JPK.</div>
+  {% endif %}
+
   {% if status == "needs_rebooking" and o.changes %}
   <section class="card" aria-labelledby="h-diff">
     <div class="card-head"><h2 id="h-diff">Co się zmieni po ponownym księgowaniu</h2></div>
@@ -92,12 +98,23 @@
   {% endif %}
 
   {% for v in (o.obligations or o.preview) if v.obligation.kind.value == "vat7" and v.obligation.amount.amount < 0 %}
-  <div class="notice" role="alert">Nadwyżka VAT naliczonego nad należnym: {{ (v.obligation.amount * -1)|money }}. Aplikacja nie przenosi jej na kolejny miesiąc i pokazuje 0 do zapłaty. Zdecyduj z księgową, czy przenieść nadwyżkę, czy wnioskować o zwrot.</div>
+  <div class="notice" role="alert">Nadwyżka VAT naliczonego nad należnym: {{ (v.obligation.amount * -1)|money }}. Po zaksięgowaniu aplikacja przeniesie ją na następny miesiąc. Zwrotu na rachunek aplikacja nie obsługuje: jeśli wolisz zwrot, ustal to z księgową lub księgowym przed wysłaniem JPK.</div>
   {% endfor %}
 
   {% if o.obligations %}
   <section aria-labelledby="h-obl">
     <div class="card-head"><h2 id="h-obl">Do zapłaty</h2><span class="muted">Szacunek do własnej kontroli, nie porada podatkowa</span></div>
+    <div class="card obligations-total">
+      <div>
+        <span class="obligation-type">Razem do przelania</span>
+        <strong class="obligation-amount num">{{ o.total_due|money }}</strong>
+      </div>
+      {% set paid = o.obligations|selectattr("paid_at")|list|length %}
+      <dl class="obligation-meta">
+        <div><dt>Pozostało do zapłaty</dt><dd class="num">{{ o.left_to_pay|money }}</dd></div>
+        <div><dt>Opłacone</dt><dd class="num">{{ paid }} z {{ o.obligations|length }}</dd></div>
+      </dl>
+    </div>
     <div class="obligations">
       {% for v in o.obligations %}{% set ob = v.obligation %}{% set t = titles[ob.kind] %}
       <article class="card obligation">

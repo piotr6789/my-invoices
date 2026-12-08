@@ -269,7 +269,9 @@ class InvoicingService:
         )
 
     def months_with_invoices(self) -> Sequence[Period]:
-        return sorted({r.invoice.period for r in self.invoices.search()}, reverse=True)
+        # The list is filtered by issue date, so its month picker offers issue months.
+        months = {Period.of(r.invoice.issue_date) for r in self.invoices.search()}
+        return sorted(months, reverse=True)
 
 
 _TRANSLATIONS = {

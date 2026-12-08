@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Archiwum: {{ period.label_pl|capitalize }}</h1>
+    <p>Folder <code>{{ location }}</code> w katalogu aplikacji</p>
+  </div>
+  <nav class="filters" aria-label="Wybór miesiąca">
+    <a class="btn" href="/archive?period={{ previous_key }}" aria-label="Poprzedni miesiąc">←</a>
+    <a class="btn" href="/archive?period={{ next_key }}" aria-label="Następny miesiąc">→</a>
+    <a class="btn" href="/month?period={{ period_key }}">Miesiąc</a>
+    <a class="btn btn--primary" href="/archive/zip?period={{ period_key }}" download>Pobierz całość (ZIP)</a>
+  </nav>
+</header>
+
+<div class="screen">
+  {% for error in errors %}<div class="notice" role="alert">{{ error }}</div>{% endfor %}
+  {% for problem in problems %}<div class="notice" role="status">{{ problem }}</div>{% endfor %}
+  {% if closing %}{% include "partials/closing.html" %}{% endif %}
+
+  <section class="card" aria-labelledby="h-import">
+    <div class="card-head"><h2 id="h-import">Dodaj plik spoza aplikacji</h2></div>
+    {% set back = "archive" %}
+    {% for kind in kinds %}{% include "partials/upload_form.html" %}{% endfor %}
+    <p class="muted">Faktury, ich UPO, pobrany z aplikacji plik JPK_V7M i kopia bazy trafiają tu same.</p>
+  </section>
+
+  {% for key, label, files in folders %}
+  <section class="card" aria-labelledby="h-{{ key }}">
+    <div class="card-head"><h2 id="h-{{ key }}">{{ label }}</h2><span class="muted"><code>{{ key }}</code></span></div>
+    {% if files %}
+    <ul class="file-list">
+      {% for f in files %}
+      <li>
+        <a href="/archive/file?period={{ period_key }}&amp;path={{ f.path|urlencode }}" download>{{ f.name }}</a>
+        <span class="muted num">{{ (f.size_bytes / 1024)|round(0, "ceil")|int }} KB</span>
+        {% if f.imported %}
+        <form method="post" action="/archive/delete">
+          <input type="hidden" name="period" value="{{ period_key }}">
+          <input type="hidden" name="path" value="{{ f.path }}">
+          <button class="btn btn--ghost" type="submit" aria-label="Usuń {{ f.name }}">Usuń</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Jeszcze nic tu nie ma.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

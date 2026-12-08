@@ -86,13 +86,17 @@ def select_inputs(
     return issued, unique_costs
 
 
-def fingerprint(invoices: Sequence[Invoice], costs: Sequence[CostInvoice]) -> str:
+def fingerprint(
+    invoices: Sequence[Invoice], costs: Sequence[CostInvoice], carried: Money | None = None
+) -> str:
     """A stable hash of everything that influences the result: identities and amounts."""
     parts = [f"S|{i.number}|{_amount(i.totals.net)}|{_amount(i.totals.vat)}" for i in invoices]
     parts += [
         f"C|{c.ksef_number}|{_amount(c.net)}|{_amount(c.vat)}|{c.deduction_percent.normalize():f}"
         for c in costs
     ]
+    if carried is not None and not carried.is_zero():  # absent keeps older fingerprints valid
+        parts.append(f"V|{_amount(carried)}")
     return hashlib.sha256("\n".join(sorted(parts)).encode()).hexdigest()
 
 
@@ -109,13 +113,14 @@ def needs_rebooking(
     history: Sequence[BookingRevision],
     invoices: Sequence[Invoice],
     costs: Sequence[CostInvoice],
+    carried: Money | None = None,
 ) -> bool:
     """True when the month was booked and its inputs have changed since the latest revision."""
     _check_history(period, history)
     if not history:
         return False
     issued, unique_costs = select_inputs(period, invoices, costs)
-    return history[-1].fingerprint != fingerprint(issued, unique_costs)
+    return history[-1].fingerprint != fingerprint(issued, unique_costs, carried)
 
 
 def diff_obligations(old: BookingRevision, new: BookingRevision) -> tuple[ObligationChange, ...]:
@@ -132,13 +137,14 @@ def book(
     engine: TaxEngine,
     history: Sequence[BookingRevision],
     booked_at: datetime,
+    carried: Money | None = None,
 ) -> BookingResult:
     """Book ``period``; returns the latest revision and whether a new one was created."""
     _check_history(period, history)
     issued, unique_costs = select_inputs(period, invoices, costs)
     if not issued:
         raise BookingError(f"nothing to book: no issued invoices in {period}")
-    current = fingerprint(issued, unique_costs)
+    current = fingerprint(issued, unique_costs, carried)
     latest = history[-1] if history else None
     if latest is not None and latest.fingerprint == current:
         return BookingResult(latest, False, (), ())

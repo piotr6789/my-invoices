@@ -1,0 +1,20 @@
+{# The month's checklist. Needs: closing (services.closing.Closing). #}
+<section class="card closing" data-closed="{{ 'yes' if closing.closed else 'no' }}" aria-labelledby="h-closing">
+  <div class="card-head">
+    <h2 id="h-closing">Zamknięcie: {{ closing.period.label_pl }}</h2>
+    {% if closing.closed %}<span class="pill pill--gain">Miesiąc rozliczony</span>
+    {% else %}<span class="pill pill--warn">Do zrobienia: {{ closing.open_steps }} z {{ closing.steps|length }}</span>{% endif %}
+  </div>
+  <ul class="checklist">
+    {% for step in closing.steps %}
+    <li data-done="{{ 'yes' if step.done else 'no' }}">
+      <span class="check-mark" aria-hidden="true">{{ "✓" if step.done else "○" }}</span>
+      <div>
+        <a href="{{ step.link }}">{{ step.title }}</a><span class="visually-hidden">: {{ "zrobione" if step.done else "do zrobienia" }}</span>
+        {% if step.missing %}<div class="cell-sub">{{ step.missing|join("; ") }}</div>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Aplikacja sprawdza, czy kroki wykonano i czy pliki są w archiwum. Treści zaimportowanych potwierdzeń nie czyta.</p>
+</section>

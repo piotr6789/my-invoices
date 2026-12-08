@@ -50,12 +50,22 @@ class Settings(BaseSettings):
     ksef_sync_on_start: bool = Field(
         default=True, description="Fetch purchase invoices from KSeF once when the app starts"
     )
+    first_month: str = Field(
+        default="2026-12",
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description="First month settled in this app; earlier ones belong to the previous system",
+    )
     version: str = Field(default="0.1.0", description="Build version, e.g. a git SHA")
 
     @property
     def demo_active(self) -> bool:
         """Demo mode is ignored in production: synthetic data must never reach the real database."""
         return self.demo_mode and self.env != "prod"
+
+    @property
+    def archive_dir(self) -> Path:
+        """Documents by year and month; demo data gets its own folder, like the database."""
+        return self.data_dir / ("archive-demo" if self.demo_active else "archive")
 
     @property
     def db_path(self) -> Path:

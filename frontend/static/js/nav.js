@@ -20,7 +20,7 @@
 
   function markActive(path) {
     var section = "/" + (path.split("/")[1] || "");
-    if (section === "/jpk") section = "/month";
+    if (section === "/jpk" || section === "/archive") section = "/month";
     document.querySelectorAll(".nav-link").forEach(function (link) {
       if (link.getAttribute("href") === section) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
