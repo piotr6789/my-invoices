@@ -162,9 +162,13 @@ class JpkService:
 
     def vat_summary(self, period: Period) -> VatSummary:
         try:
-            return summarize(*self._month(period))
+            return summarize(*self._month(period), carried=self._carried(period))
         except JpkError as error:
             raise ServiceError(str(error)) from error
+
+    def _carried(self, period: Period) -> int:
+        """Whole zloty, as the previous declaration showed it."""
+        return int(self.months.vat_carried(period).rounded(0).amount)
 
     @staticmethod
     def _checked(kind: str, name: str, content: bytes) -> JpkFile:
@@ -179,13 +183,12 @@ class JpkService:
             raise ServiceError("JPK_V7M(3) obowiązuje od lutego 2026: wcześniejszych nie generuję")
         taxpayer = self._taxpayer()
         before = self.months.overview(period.previous)
-        if before.invoices:
+        if before.invoices and before.revision is None:
             output = sum((r.invoice.totals.vat.amount for r in before.invoices), Decimal(0))
             deductible = sum((c.cost.deductible_vat.amount for c in before.costs), Decimal(0))
             if output < deductible:
                 raise ServiceError(
-                    "Poprzedni miesiąc miał nadwyżkę VAT do przeniesienia, "
-                    "tego aplikacja jeszcze nie obsługuje"
+                    "Poprzedni miesiąc ma nadwyżkę VAT do przeniesienia: najpierw go zaksięguj"
                 )
         sales, purchases = self._month(period)
         if not sales and not purchases:
@@ -199,6 +202,7 @@ class JpkService:
                 purchases,
                 created_at=self.clock(),
                 correction=correction,
+                carried=self._carried(period),
             )
         except JpkError as error:
             raise ServiceError(str(error)) from error

@@ -8,6 +8,7 @@ from enum import StrEnum
 from myinvoices.domain.booking import BookingRevision, needs_rebooking
 from myinvoices.domain.cost_invoice import CostInvoice
 from myinvoices.domain.invoice import Invoice
+from myinvoices.domain.money import Money
 from myinvoices.domain.period import Period
 
 
@@ -29,9 +30,10 @@ def month_status(
     history: Sequence[BookingRevision],
     invoices: Sequence[Invoice],
     costs: Sequence[CostInvoice],
+    carried: Money | None = None,
 ) -> MonthStatus:
     if history:
-        stale = needs_rebooking(period, history, invoices, costs)
+        stale = needs_rebooking(period, history, invoices, costs, carried)
         return MonthStatus.NEEDS_REBOOKING if stale else MonthStatus.BOOKED
     return MonthStatus.COMPLETE if completed else MonthStatus.OPEN
 

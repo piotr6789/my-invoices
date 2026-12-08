@@ -110,9 +110,10 @@
   padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
 .diff-row:last-child { border-bottom: 0; }
 .diff-arrow { color: var(--text-muted); }
-.notice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4);
+.notice { padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn); font-weight: 600;
   font-size: var(--text-sm); }
+.notice a { text-decoration: underline; }
 .notice--info { background: var(--primary-soft); color: var(--on-primary-soft); }
 .env-banner { text-align: center; padding: var(--space-1) var(--space-3); font-size: var(--text-xs);
   font-weight: 700; background: var(--primary-soft); color: var(--on-primary-soft); }
@@ -152,9 +153,33 @@
 .card--form .empty-state { padding: var(--space-5); }
 .card--form .table td form { display: inline; }
 
+/* The sum of the month's transfers, above the three obligation cards. */
+.obligations-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); border-color: var(--primary); }
+.obligations-total > div { display: grid; gap: var(--space-1); }
+.obligations-total dl { min-width: min(18rem, 100%); }
+
+/* The month's checklist. */
+.closing[data-closed="yes"] { border-color: var(--gain); }
+.checklist { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.checklist li { display: flex; gap: var(--space-3); }
+.check-mark { width: 1.25rem; flex: none; text-align: center; font-weight: 800; color: var(--warn); }
+.checklist li[data-done="yes"] .check-mark { color: var(--gain); }
+.checklist a { text-decoration: underline; }
+.closing .muted { margin-top: var(--space-3); }
+
 /* Month-closing instructions: readable line length, numbered steps. */
 .guide { max-width: 52rem; }
 .guide .steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; line-height: 1.6; }
 .guide ol.steps { list-style: decimal; }
 .guide ul.steps { list-style: disc; }
 .guide .muted { margin-top: var(--space-3); }
+.guide li a, .guide p a { text-decoration: underline; } /* not told apart by colour alone */
+
+/* Archive: one import per row, files with their size and an optional remove button. */
+.upload { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.upload input[type="file"] { min-width: 0; }
+@media (max-width: 40rem) { .upload { grid-template-columns: minmax(0, 1fr); } }
+.file-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.file-list a { overflow-wrap: anywhere; }
+.file-list form { margin-left: auto; }

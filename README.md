@@ -13,7 +13,7 @@ your financial data never leaves your machine.
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Types](https://img.shields.io/badge/mypy-strict-success)
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Status](https://img.shields.io/badge/status-in%20daily%20use%20from%2012%2F2026-success)
 
 ---
 
@@ -33,6 +33,24 @@ to a third party and are not pleasant to use. This project is built around three
 3. **Smooth and beautiful.** A calm light and dark interface with skeleton loaders, transitions and
    performance budgets, so "feels fast" is measured rather than hoped for.
 
+## What it does
+
+- **Invoicing**: saved contractors, "copy last month", PDF, correcting invoices, cancelling by a
+  correction to zero.
+- **KSeF**: sending with an explicit confirmation per invoice, status and UPO, fetching cost invoices
+  on start and on demand, certificate or token login.
+- **Month closing**: booking with immutable revisions and a diff, VAT deduction per seller or
+  invoice, ZUS, lump-sum tax and VAT-7 (surplus carried forward) with due dates, accounts and **the
+  total to transfer**; cost invoices of cash-method sellers are flagged.
+- **Filing helpers**: JPK_V7M, JPK_EWP and JPK_FA files, annual settlement figures, and a step-by-step
+  guide for the current month. Filing itself (tax office, ZUS) stays manual.
+- **Document archive**: `data/archive/<year>/<month>/` is filled automatically (invoices, XML, UPO,
+  costs, JPK, database copy) and takes imports such as the JPK receipt and ZUS confirmation.
+- **"Is the month closed?"**: a checklist computed from the data and the archive, so a missing
+  receipt or an unpaid obligation is visible rather than remembered.
+- **Reports**: monthly and yearly summaries, charts, CSV and PDF export, health-contribution
+  threshold tracker.
+
 ## Screenshots
 
 Synthetic demo data (`MYINVOICES_DEMO_MODE=true`), dark and light themes.
@@ -45,8 +63,9 @@ Synthetic demo data (`MYINVOICES_DEMO_MODE=true`), dark and light themes.
 ## Status
 
 Developed UI-first on synthetic data, then the real domain, persistence and KSeF integration replaced
-the prototype step by step. Everything below is implemented and running; **sending invoices to KSeF
-is deliberately switched off** until the tax calculations are calibrated against real months.
+the prototype step by step. **December 2026 is the first month settled in the app** instead of the
+previous accounting service; production sending to KSeF is enabled, one confirmed invoice at a time
+([ADR-0008](docs/adr/0008-production-sending-with-confirmation.md)).
 
 | Phase | Scope | State |
 |---|---|---|
@@ -54,16 +73,16 @@ is deliberately switched off** until the tax calculations are calibrated against
 | 1. Design system and prototype | Pastel-blue tokens, component gallery, charts, clickable screens | Done |
 | 2. Domain and calculation engine | Invoices, VAT, numbering, tax engine, booking revisions | Done |
 | 3. Persistence and invoicing | SQLite, contractors, invoice editor, PDF, demo mode | Done |
-| 4. KSeF integration | FA(3) XML, fake client, read-only fetch of cost invoices; send disabled | Done (read-only) |
+| 4. KSeF integration | FA(3) XML, fake and HTTP clients, sending with confirmation, UPO, cost invoices | Done |
 | 5. Month closing and booking | Close, book, re-book with diff, obligations with due dates and accounts | Done |
 | 6. Reports | Monthly and yearly summaries, CSV | Done |
 | 7. Monitoring | Metrics, Web Vitals and logs, monitored by the central hub [`my-monitoring`](https://github.com/piotr6789/my-monitoring) (Prometheus, Grafana, Loki, alert rules) | Done |
 | 8. Polish and hardening | CSP, backups, Playwright + axe tests, PDF and CSV exports | Done |
-| 9. Cutover and publication | inFakt comparison, history audit, publishing checklist; KSeF send gated | Prepared |
-| 10. Tax policy calibration | Rounding, deduction percentages, ZUS schedule, verified rules | Next |
+| 9. Cutover and publication | Public repository, history audit, comparison with the previous system, archive and closing checklist | In progress: first own month |
+| 10. Tax policy calibration | Rounding, deductions, month rules and lump-sum tax matched against past months; VAT carry-over | Done |
 
 Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). Tax figures are estimates
-until Phase 10 marks the rules `verified`.
+while rules in [`docs/03-calculations.md`](docs/03-calculations.md) are tagged `unverified`.
 
 ## The monthly ritual
 
@@ -77,6 +96,8 @@ flowchart LR
     E --> F[ZUS - income tax - VAT-7<br/>amount, due date, account]
     C -. late invoice .-> G[Re-book: revision N+1<br/>with a diff]
     G --> F
+    F --> H[File JPK and DRA,<br/>pay, import receipts]
+    H --> I[Checklist:<br/>month closed]
 ```
 
 ## Architecture
@@ -173,8 +194,9 @@ backups live outside git and are ignored.
 
 - Tax figures are **estimates for your own control**, not tax advice. All rules and rates are
   configuration tagged `verified` or `unverified` in `docs/03-calculations.md`.
-- Sending to the production KSeF is legally binding and irreversible, so it is the last step of the
-  roadmap and always needs an explicit opt-in. Today the app only reads cost invoices from KSeF.
+- Sending to the production KSeF is legally binding and irreversible: it needs explicit
+  configuration, is shown in a banner and every invoice is confirmed on its own screen. The default
+  for development is a fake client that sends nothing.
 - Security posture: [`docs/12-security.md`](docs/12-security.md). Publishing checklist:
   [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
@@ -182,4 +204,3 @@ backups live outside git and are ignored.
 
 Released under the [MIT License](LICENSE).
 
-The tax figures the app produces are an estimate for your own control, not filing advice.

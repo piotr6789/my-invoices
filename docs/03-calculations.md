@@ -22,20 +22,21 @@ Code: `backend/src/myinvoices/domain/` (pure, no I/O). Tests: `backend/tests/uni
 | A line needs a name, a positive quantity and a non-negative price | design |
 | An issued invoice is immutable; a number from another month is rejected | design |
 | Payment due date = issue date + payment term (default 14 days, as in the reference invoice) | verified against the owner's sample |
-| The accounting month of an invoice is the month of its **issue date** (VAT and income tax may in reality depend on sale date or payment date) | unverified |
+| The accounting month of a sales invoice is the month of the **earlier of the sale and issue dates** (revenue arises when the service is performed, at the latest when invoiced; VAT at performance, art. 19a). Not covered: VAT of an invoice issued in a month before the sale | changed 2026-12-08; secondary sources; no past invoice moves |
 | Amount in words follows Polish grammar (`tysiąc`, `dwa tysiące`, `pięć tysięcy`, ...) and ends with `PLN gr/100` | verified against the owner's sample |
 
 ## Numbering (`numbering.py`)
 | Rule | Confidence |
 |---|---|
-| Scheme `n/MM/YYYY`; the sequence restarts every month (next number = highest used in the month + 1) | unverified (owner to confirm) |
+| Scheme `n/MM/YYYY`; the sequence restarts every month (next number = highest used in the month + 1) | verified against the owner's history (32 months, each starting at 1 without gaps) |
 | Gaps and duplicates inside a month are detected, never silently fixed | design |
 
 ## Cost invoices (`cost_invoice.py`)
 | Rule | Confidence |
 |---|---|
 | Identity is the KSeF number; fetching twice never duplicates | design |
-| The accounting month is the month of the issue date (receipt date may be the right one for VAT deduction) | unverified |
+| A seller's cash method (`P_16` = 1) is flagged on the month and cost screens; VAT is deductible no earlier than the month of payment (art. 86 ust. 10e), which the app does not track, so the amount is not moved | flag only (2026-12-08); secondary sources |
+| The accounting month of a cost invoice is the month it was **received** (the day KSeF assigned its number) | official KSeF documentation; confirmed by the owner that inFakt does the same (2026-12-02) |
 
 ## Tax engine (`tax.py`) — sample rules
 Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values**, not the owner's.
@@ -43,15 +44,14 @@ Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values
 | Obligation | Rule in the engine | Confidence |
 |---|---|---|
 | Income tax advance (ryczałt) | Per invoice **line** rate (default `income_tax_rate`). Base of every rate = revenue − social contributions − 50% of health contributions (shared between rates by revenue; contributions actually paid in the month, entered from the eZUS history, otherwise the previous month's scheduled ZUS counts as paid this month), **rounded half-up to whole złoty**; tax = Σ base × rate (grosze), the sum rounded half-up to whole złoty. Costs do **not** reduce it | read off 29 months of inFakt statements and matching them to the grosz; the payment months of contributions are still unconfirmed (unverified) |
-| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, output and input VAT each rounded half-up to whole złoty before subtracting, as JPK_V7 declares them (matches the October and November 2026 files apart from one telephone invoice). A negative result is an overpayment (`payable` = 0) | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
-| ZUS | A fixed monthly amount from configuration (sample 2 400 zł; health contribution folded in) | unverified |
-| Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend or Polish public holiday moves to the next working day | unverified |
+| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, output and input VAT each rounded half-up to whole złoty before subtracting, as JPK_V7 declares them (matches the October and November 2026 files apart from one telephone invoice). A negative result is a surplus (`payable` = 0) that is carried to the next month: that month subtracts it, and its JPK shows it in `P_39` (included in `P_48`). Taken from the previous month's latest booking, so months are booked in order; a re-booking that changes the surplus flags the next month. Refunds are not supported | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
+| ZUS | The dated schedule entered by the owner (social, health, Labour Fund), the latest entry effective in the month, so a change of variant within a year is one more entry; the amounts themselves are not computed | design; the amounts come from the owner and eZUS |
+| Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a Saturday, Sunday or Polish public holiday moves to the next working day | confirmed by secondary sources (2026-12-08), not read from the statutes |
 | Payee accounts | Configuration only (never in code or the repo) | design |
 | Health contribution bracket tracker (`health_bracket.py`) | Revenue of the year (net, by issue month) against the thresholds 60 000 / 300 000 zl; 2026 monthly health contribution I 498,35, II 830,58, III 1 495,04 (II and III quoted by the owner's accountant, I derived as 60% of the same base); crossing month projected from the average monthly revenue so far. Informational only: the annual settlement amount comes from eZUS | II and III confirmed by the accountant e-mail, I and the projection unverified |
 
-Open questions for the owner: the real ryczałt rate(s), the ZUS and health-contribution variant,
-whether the health contribution depends on revenue brackets, the meaning of "PPE", the correct
-period of a cost invoice for VAT deduction (`docs/OPEN-QUESTIONS.md`).
+The owner's own rates, ZUS amounts and accounts are settings in the local database, not code. What is
+still open is listed under Phase 10 in `docs/10-roadmap.md`.
 
 A seller rule may also name invoice lines to leave out (matched in the line name); the percentage
 is scaled so their VAT is not deducted. Used for a telephone bill's non-telecom fee, as inFakt
@@ -80,7 +80,7 @@ books it (owner decision). An invoice's own percentage still wins.
   enter with net and VAT times the deduction percentage; the received date when it differs.
 - Compared with the accountant's files of two months: identical declarations and documents; one
   purchase row's net differed by a few grosze (its VAT did not).
-- Not supported: surplus carried over from the previous month, exempt and foreign sales.
+- Not supported: a VAT refund, exempt and foreign sales.
 
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |

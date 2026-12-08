@@ -91,3 +91,17 @@
 - An invoice rejected by KSeF can be reopened, fixed and issued again, keeping its number or taking the next one.
 - An issued invoice that has not been sent can be taken back to a draft (owner request); anything KSeF may have stays immutable.
 - Challenge: the app showed times one hour behind, because the container runs in UTC and "system local time" meant UTC. The app now works in `Europe/Warsaw` (`localtime.py`); the database stays in UTC.
+- The month-closing instructions open on the current month (the owner takes over from inFakt with December 2026) and explain in plain words why a payer insuring only themselves files DRA alone.
+- Document archive (owner request): `data/archive/<year>/<month>/` is filled by the app (accepted sales invoices with XML and UPO, cost XML, the downloaded JPK_V7M, a database copy; refreshed hourly and when the page is opened) and takes imports (JPK receipt, ZUS DRA confirmation, bank confirmations) on the archive page and inside the month guide.
+- ZUS DRA is filled in and sent in eZUS (owner decision 2026-12-08: no DRA generator in the app). A KEDU export would be possible, but the schema names fields only by position, so it would need a filed sample to be built without guessing.
+- The month screen shows the sum of all transfers above the three obligation cards, with what is still unpaid (owner request).
+- Month-closing checklist (owner request): the month screen and the guide show whether a month settled here is really closed (KSeF numbers and UPO, costs fetched after the month and booked, JPK receipt newer than the last booking, DRA confirmation, payments marked, documents archived). Months before `MYINVOICES_FIRST_MONTH` (default 2026-12) are not judged.
+- README, roadmap and `.env.example` brought up to date (production sending on, archive, closing checklist, December 2026 as the first own month).
+- The archive page shows the same closing checklist, so a completed month is marked there too.
+- Fix: notices were flex containers, so bold words and links fell into separate columns; the KSeF note in the settings also still claimed nothing is ever sent.
+- Calibration: a sales invoice counts in the month of its sale date, not of its issue date (no past invoice moves).
+- Calibration: a VAT surplus is carried to the next month (engine, re-booking flag, JPK `P_39`), replacing the earlier decision to leave it out.
+- Calibration: cost invoices of cash-method sellers are flagged (a good share of the real ones carry the mark); amounts are computed as before.
+- Phase 10 closed: calibration results and accepted limits recorded in the roadmap and `docs/03-calculations.md`; README updated.
+- Fix: counting by sale date alone could move a backdated invoice to the next month when the sale date was left at today; the earlier of the two dates now decides.
+- Dashboard: months not invoiced yet no longer lower the 3M/6M figures or the percentage; the card says which months are compared.

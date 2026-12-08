@@ -63,11 +63,11 @@
 </div>
 {%- endmacro %}
 
-{% macro kpi(label, value, delta=none, note=none) -%}
+{% macro kpi(label, value, delta=none, note=none, compared=none) -%}
 <div class="card stat">
   <span class="stat-label">{{ label }}</span>
   <span class="stat-value stat-value--md num">{{ value }}</span>
-  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}</div>{% elif note %}<span class="muted">{{ note }}</span>{% endif %}
+  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}{% if compared %} <span class="muted">{{ compared }}</span>{% endif %}</div>{% elif note %}<span class="muted">{{ note }}</span>{% endif %}
 </div>
 {%- endmacro %}
 

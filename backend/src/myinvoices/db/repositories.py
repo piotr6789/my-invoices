@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -416,6 +417,7 @@ class InvoiceRepository:
             select(InvoiceRow)
             .where(
                 or_(
+                    InvoiceRow.sale_date.between(period.first_day, period.last_day),
                     InvoiceRow.issue_date.between(period.first_day, period.last_day),
                     and_(
                         InvoiceRow.correction_year == period.year,
@@ -511,6 +513,14 @@ class CostRecord:
     included_in_revision: int | None
     deduction_override: Decimal | None = None
 
+    @property
+    def cash_method(self) -> bool:
+        """The seller settles VAT on payment (FA ``P_16`` = 1, "metoda kasowa")."""
+        return _CASH_METHOD.search(self.xml) is not None
+
+
+_CASH_METHOD = re.compile(rb"<(?:[\w.-]+:)?P_16>\s*1\s*</")
+
 
 def _cost_from_row(row: CostInvoiceRow) -> CostRecord:
     groups = tuple(
@@ -598,6 +608,12 @@ class CostRepository:
             select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == ksef_number)
         )
         return None if row is None else _cost_from_row(row)
+
+    def xml(self, ksef_number: str) -> bytes | None:
+        """The original document as KSeF delivered it."""
+        return self.session.scalar(
+            select(CostInvoiceRow.xml).where(CostInvoiceRow.ksef_number == ksef_number)
+        )
 
     def set_deduction(self, ksef_number: str, percent: Decimal | None) -> bool:
         """Set (or with None clear) the VAT deduction override of one invoice; False if unknown."""
