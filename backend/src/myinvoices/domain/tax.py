@@ -95,6 +95,8 @@ class TaxRules:
     zus_schedule: tuple[ZusEntry, ...] = ()
     # Actual payments; a month that has any is deducted from them, other months from the schedule.
     contributions_paid: tuple[ContributionPayment, ...] = ()
+    # Input VAT left over from the previous month, deducted from this month's balance.
+    vat_carried_forward: Money = Money.zero(PLN)  # noqa: RUF009 - Money is immutable
     round_income_tax: bool = True
     round_vat: bool = True
     # inFakt rounds the taxable base of every rate to whole zloty (half up) before the rate.
@@ -196,7 +198,8 @@ class LumpSumTaxEngine:
         income_tax, income_parts = self._income_tax(period, invoices)
         # JPK_V7 declares output and input VAT in whole zloty each and subtracts those.
         digits = 0 if rules.round_vat else 2
-        vat7 = output_vat.rounded(digits) - input_vat.rounded(digits)
+        carried = rules.vat_carried_forward.rounded(digits)
+        vat7 = output_vat.rounded(digits) - input_vat.rounded(digits) - carried
         zus = zus_entry_for(rules, period)
         zus_amount = zus.total if zus else rules.zus_monthly.rounded(2)
         amounts = {
@@ -210,6 +213,10 @@ class LumpSumTaxEngine:
                 ObligationPart("Składki społeczne", zus.social),
                 ObligationPart("Składki zdrowotne", zus.health),
                 ObligationPart("Fundusz pracy", zus.labor_fund),
+            )
+        if not carried.is_zero():
+            parts[ObligationKind.VAT7] = (
+                ObligationPart("Nadwyżka z poprzedniego miesiąca", carried),
             )
         if income_parts:
             parts[ObligationKind.INCOME_TAX] = income_parts

@@ -43,7 +43,7 @@ Rules are configuration (`TaxRules`); `SAMPLE_RULES` are **clearly sample values
 | Obligation | Rule in the engine | Confidence |
 |---|---|---|
 | Income tax advance (ryczałt) | Per invoice **line** rate (default `income_tax_rate`). Base of every rate = revenue − social contributions − 50% of health contributions (shared between rates by revenue; contributions actually paid in the month, entered from the eZUS history, otherwise the previous month's scheduled ZUS counts as paid this month), **rounded half-up to whole złoty**; tax = Σ base × rate (grosze), the sum rounded half-up to whole złoty. Costs do **not** reduce it | read off 29 months of inFakt statements and matching them to the grosz; the payment months of contributions are still unconfirmed (unverified) |
-| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, output and input VAT each rounded half-up to whole złoty before subtracting, as JPK_V7 declares them (matches the October and November 2026 files apart from one telephone invoice). A negative result is an overpayment (`payable` = 0) | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
+| VAT-7 | Σ VAT of issued invoices − `vat_deduction_percent` % × Σ VAT of cost invoices, output and input VAT each rounded half-up to whole złoty before subtracting, as JPK_V7 declares them (matches the October and November 2026 files apart from one telephone invoice). A negative result is a surplus (`payable` = 0) that is carried to the next month: that month subtracts it, and its JPK shows it in `P_39` (included in `P_48`). Taken from the previous month's latest booking, so months are booked in order; a re-booking that changes the surplus flags the next month. Refunds are not supported | formula **verified** against the inFakt purchase register (June 2026 to the grosz); the percentage is per seller: 50% for leasing, fuel and a vehicle supplier, 100% for internet and telephone, 0% for a sports-card benefit. Month attribution of invoices received late in the month is open |
 | ZUS | A fixed monthly amount from configuration (sample 2 400 zł; health contribution folded in) | unverified |
 | Due dates | ZUS and income tax on the 20th, VAT-7 on the 25th of the following month; a weekend or Polish public holiday moves to the next working day | unverified |
 | Payee accounts | Configuration only (never in code or the repo) | design |
@@ -80,7 +80,7 @@ books it (owner decision). An invoice's own percentage still wins.
   enter with net and VAT times the deduction percentage; the received date when it differs.
 - Compared with the accountant's files of two months: identical declarations and documents; one
   purchase row's net differed by a few grosze (its VAT did not).
-- Not supported: surplus carried over from the previous month, exempt and foreign sales.
+- Not supported: a VAT refund, exempt and foreign sales.
 
 ## Booking and revisions (`booking.py`, `month.py`)
 | Rule | Confidence |
