@@ -13,7 +13,7 @@ yearly summaries. Runs in Docker on the owner's Windows machine. Portfolio-grade
 public later and must look and read professionally.
 
 The owner (GitHub `piotr6789`) is a developer (.NET/Angular background, Python here) invoicing
-1-2 companies per month for hours worked. Talk to them in Polish unless they write in English.
+companies monthly for hours worked. Talk to them in Polish unless they write in English.
 Reference projects (private, cloned locally by the owner): `piotr6789/my-portfolio` (stack, design
 system, docs) and `piotr6789/my-offers-agent-ai` (**Windows self-hosted runner + PowerShell deploy
 workflow + separate prod folder; copy this CI/CD approach**, see its `docs/SETUP.md`).
