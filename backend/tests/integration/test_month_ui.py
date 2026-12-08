@@ -5,7 +5,9 @@ from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
+from myinvoices.db.models import CostInvoiceRow
 from myinvoices.db.repositories import CostRepository
 from myinvoices.db.tax_repositories import PayeeAccountRepository
 from myinvoices.domain.cost_invoice import CostInvoice
@@ -220,3 +222,18 @@ def test_no_surplus_warning_in_a_normal_month(client: TestClient) -> None:
     issue_november(client)
     add_cost(client)
     assert "Nadwyżka VAT" not in client.get("/partials/month?period=2026-11").text
+
+
+def test_a_cash_method_cost_is_flagged_but_counted_as_before(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client)
+    assert "metoda kasowa" not in client.get("/partials/month?period=2026-11").text
+    add_cost(client, ksef="CASH")
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        row = session.scalar(select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == "CASH"))
+        row.xml = b"<Faktura><Fa><Adnotacje><P_16>1</P_16></Adnotacje></Fa></Faktura>"
+        session.commit()
+    month = client.get("/partials/month?period=2026-11").text
+    assert "metoda kasowa" in month
+    assert "najwcześniej w miesiącu" in month
+    assert "metoda kasowa" in client.get("/costs").text

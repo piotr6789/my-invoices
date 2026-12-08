@@ -60,7 +60,7 @@
         <tbody>
           {% for c in o.costs %}{% set cost = c.record.cost %}
           <tr>
-            <td><div class="cell-main">{{ cost.seller_name }}</div><div class="cell-sub">{{ cost.number }} · KSeF …{{ cost.ksef_number[-7:] }}</div></td>
+            <td><div class="cell-main">{{ cost.seller_name }}</div><div class="cell-sub">{{ cost.number }} · KSeF …{{ cost.ksef_number[-7:] }}</div>{% if c.record.cash_method %}<span class="pill pill--warn">metoda kasowa</span>{% endif %}</td>
             <td class="num-col num">{{ cost.net|money }}</td>
             <td class="num-col num">{{ cost.vat|money }}</td>
             <td>
@@ -80,6 +80,10 @@
       </table>
     </div>
   </section>
+
+  {% if o.costs|selectattr("record.cash_method")|list %}
+  <div class="notice notice--info">Przy fakturach z oznaczeniem „metoda kasowa” VAT można odliczyć najwcześniej w miesiącu, w którym je zapłacisz. Aplikacja nie zna daty zapłaty i liczy je w miesiącu otrzymania: jeśli taką fakturę płacisz dopiero w następnym miesiącu, sprawdź to przed wysłaniem JPK.</div>
+  {% endif %}
 
   {% if status == "needs_rebooking" and o.changes %}
   <section class="card" aria-labelledby="h-diff">
