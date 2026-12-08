@@ -397,3 +397,18 @@ def test_a_vat_surplus_moves_to_the_next_month(db_session: Session, world: dict[
 
     jpk.save_profile(PROFILE)
     assert b"P_39>230<" in jpk.v7m(november).content  # building validates against the XSD
+
+
+def test_a_backdated_invoice_stays_in_its_month_whatever_the_sale_date_says(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    """Written on 2 December, dated 30 November, with the sale date left at today."""
+    service = InvoicingService(db_session, clock)
+    data = InvoiceInput(
+        world["acme"], date(2026, 11, 30), date(2026, 12, 2), 14, (line("Work", "10", "100.00"),)
+    )
+    issued = service.issue(service.create_draft(data).id).invoice
+    assert issued.period == Period(2026, 11)
+    months = MonthService(db_session, clock)
+    assert len(months.overview(Period(2026, 11)).invoices) == 1
+    assert months.overview(Period(2026, 12)).invoices == []

@@ -132,3 +132,19 @@ def test_the_running_month_gets_its_folder_without_being_asked(
     for month in ("2026/12", "2027/01"):
         assert (settings.archive_dir / month / "zus").is_dir()
     assert not (settings.archive_dir / "2026" / "11" / "zus").exists()
+
+
+def test_a_file_replaced_while_listing_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = Archive(tmp_path)
+    archive.add_missing(OCTOBER, "koszty", "gone.xml", b"<x/>")
+    real = Path.stat
+
+    def vanishing(self: Path, **kwargs: bool):  # type: ignore[no-untyped-def]
+        if self.name == "gone.xml":
+            raise FileNotFoundError(self)
+        return real(self, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", vanishing)
+    assert archive.files(OCTOBER) == []
