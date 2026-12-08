@@ -98,3 +98,4 @@
 - Month-closing checklist (owner request): the month screen and the guide show whether a month settled here is really closed (KSeF numbers and UPO, costs fetched after the month and booked, JPK receipt newer than the last booking, DRA confirmation, payments marked, documents archived). Months before `MYINVOICES_FIRST_MONTH` (default 2026-12) are not judged.
 - README, roadmap and `.env.example` brought up to date (production sending on, archive, closing checklist, December 2026 as the first own month).
 - The archive page shows the same closing checklist, so a completed month is marked there too.
+- Fix: notices were flex containers, so bold words and links fell into separate columns; the KSeF note in the settings also still claimed nothing is ever sent.

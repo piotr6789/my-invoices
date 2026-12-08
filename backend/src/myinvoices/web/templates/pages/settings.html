@@ -36,7 +36,11 @@
 
   <section class="card card--form" aria-labelledby="h-ksef">
     <h2 id="h-ksef" class="card-head">KSeF</h2>
-    <div class="notice notice--info">Tryb: <strong>{{ ksef_env }}</strong>. Nic nie jest wysyłane do prawdziwego KSeF; wysyłka zostanie włączona na ostatnim etapie projektu.</div>
+    <div class="notice notice--info">
+      {% if ksef_env == "fake" %}Tryb: <strong>fake</strong>. Nic nie jest wysyłane do prawdziwego KSeF.
+      {% elif ksef_sends %}Tryb: <strong>{{ "produkcja" if ksef_env == "prod" else ksef_env }}</strong>. Wysyłka jest włączona: każdą fakturę potwierdzasz osobno, a wysłanej nie da się cofnąć.
+      {% else %}Tryb: <strong>{{ "produkcja" if ksef_env == "prod" else ksef_env }}</strong>. Wysyłka jest wyłączona, aplikacja tylko pobiera faktury kosztowe.{% endif %}
+    </div>
   </section>
 
   <div class="actions"><button type="submit" class="btn btn--primary">Zapisz ustawienia</button></div>
