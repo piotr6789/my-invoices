@@ -10,8 +10,10 @@ they can no longer change (accepted by KSeF or imported from the previous system
 
 from __future__ import annotations
 
+import contextlib
 import io
 import re
+import stat
 import unicodedata
 import zipfile
 from collections.abc import Callable
@@ -120,13 +122,20 @@ class Archive:
 
     def files(self, period: Period) -> list[ArchivedFile]:
         month = self.month_dir(period)
-        return [
-            ArchivedFile(folder, path.name, path.stat().st_size)
-            for folder in FOLDERS
-            if (month / folder).is_dir()
-            for path in sorted((month / folder).iterdir())
-            if path.is_file() and not path.name.endswith(".partial")
-        ]
+        found: list[ArchivedFile] = []
+        for folder in FOLDERS:
+            if not (month / folder).is_dir():
+                continue
+            for path in sorted((month / folder).iterdir()):
+                if path.name.endswith(".partial"):
+                    continue
+                try:
+                    status = path.stat()
+                except FileNotFoundError:  # a background refresh just replaced the database copy
+                    continue
+                if stat.S_ISREG(status.st_mode):
+                    found.append(ArchivedFile(folder, path.name, status.st_size))
+        return found
 
     def add_missing(self, period: Period, folder: str, name: str, content: bytes) -> bool:
         target = self.prepare(period) / folder / name
@@ -183,7 +192,8 @@ class Archive:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
             for file in self.files(period):
-                bundle.write(self.month_dir(period) / file.path, file.path)
+                with contextlib.suppress(FileNotFoundError):  # replaced meanwhile
+                    bundle.write(self.month_dir(period) / file.path, file.path)
         return buffer.getvalue()
 
 
