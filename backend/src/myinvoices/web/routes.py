@@ -41,11 +41,22 @@ def _render(request: Request, template: str, **context: Any) -> HTMLResponse:
 # ---- Dashboard ---------------------------------------------------------------------------------
 
 
+def _months_label(span: tuple[Period, Period]) -> str:
+    first, last = span
+    start = MONTH_SHORT[first.month - 1]
+    if first == last:
+        return f"{start} {last.year}"
+    return f"{start}-{MONTH_SHORT[last.month - 1]} {last.year}"
+
+
 def _dashboard_context(session: DbSession, now: Now, today: Today, period: str) -> dict[str, Any]:
     view = DashboardService(session, lambda: now).view(period, today)
     values, tones, labels = payout_split(view.months)
     return {
         "view": view,
+        "compared": (
+            " do ".join(_months_label(span) for span in view.compared) if view.compared else None
+        ),
         "periods": DASHBOARD_PERIODS,
         "donut_geo": donut(values, tones=tones),
         "donut_labels": labels,
