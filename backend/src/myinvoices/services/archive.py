@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from myinvoices.db.repositories import CostRepository, InvoiceRecord, InvoiceRepository
 from myinvoices.domain.period import Period
 from myinvoices.integrations.ksef.client import KsefClient
+from myinvoices.localtime import to_local
 from myinvoices.services.backup import BackupError, create_backup
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoice_documents import invoice_pdf
@@ -144,7 +145,7 @@ class Archive:
             raise ServiceError("Wybrany plik jest pusty")
         if len(content) > MAX_UPLOAD_BYTES:
             raise ServiceError("Plik jest za duży (limit 10 MB)")
-        name = f"{kind.prefix}_{now.strftime(STAMP)}_{_safe_stem(filename)}{suffix}"
+        name = f"{kind.prefix}_{to_local(now):{STAMP}}_{_safe_stem(filename)}{suffix}"
         _write(self.prepare(period) / kind.folder / name, content)
         return name
 
@@ -157,7 +158,7 @@ class Archive:
             saved = _stamp(path.name)
             if receipt is None or (saved is not None and saved > receipt):
                 path.unlink()
-        _write(folder / f"{JPK_PREFIX}_{now.strftime(STAMP)}_{_safe_stem(filename)}.xml", content)
+        _write(folder / f"{JPK_PREFIX}_{to_local(now):{STAMP}}_{_safe_stem(filename)}.xml", content)
 
     def latest_upload(self, period: Period, kind: UploadKind) -> datetime | None:
         """When the newest file of this kind was imported (local wall-clock time)."""

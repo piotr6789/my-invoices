@@ -10,6 +10,8 @@
     {% endfor %}
   </ol>
 
+  {% if closing %}{% include "partials/closing.html" %}{% endif %}
+
   {% if status == "needs_rebooking" %}
   <div class="notice" role="status">Od ostatniego księgowania zmieniły się dane miesiąca (np. nowa faktura kosztowa lub zmiana odliczenia VAT). Zaksięguj miesiąc ponownie, aby skorygować podatki.</div>
   {% endif %}

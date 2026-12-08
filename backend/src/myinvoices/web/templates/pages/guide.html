@@ -16,6 +16,10 @@
 </header>
 
 <div class="screen guide">
+  {% if unfinished %}
+  <div class="notice" role="status">Miesiąc {{ unfinished.period.label_pl }} nie jest jeszcze zamknięty (do zrobienia: {{ unfinished.open_steps }}). <a href="/settings/guide?period={{ '%d-%02d'|format(unfinished.period.year, unfinished.period.month) }}">Pokaż instrukcję dla tego miesiąca</a></div>
+  {% endif %}
+
   <section class="card" aria-labelledby="h-dates">
     <h2 id="h-dates" class="card-head">Terminy</h2>
     <dl class="obligation-meta">
@@ -117,6 +121,8 @@
     </ol>
   </section>
 
+  {% if closing %}{% include "partials/closing.html" %}
+  {% else %}
   <section class="card" aria-labelledby="h-done">
     <h2 id="h-done" class="card-head">Miesiąc jest zamknięty, gdy</h2>
     <ul class="steps">
@@ -128,6 +134,7 @@
       <li>dokumenty i kopia bazy są w archiwum.</li>
     </ul>
   </section>
+  {% endif %}
 
   <section class="card" aria-labelledby="h-year">
     <h2 id="h-year" class="card-head">Raz w roku</h2>

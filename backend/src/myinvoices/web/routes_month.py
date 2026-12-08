@@ -16,6 +16,7 @@ from myinvoices.services.errors import ServiceError
 from myinvoices.services.month import MonthService
 from myinvoices.web.deps import DbSession, Now, Today
 from myinvoices.web.render import render
+from myinvoices.web.routes_archive import closing_of
 
 router = APIRouter(include_in_schema=False)
 
@@ -100,6 +101,7 @@ def month_page(
         "pages/month.html",
         active="month",
         page_title="Miesiąc",
+        closing=closing_of(request, session, now, period),
         **_context(service, period, today_period),
     )
 
@@ -111,7 +113,12 @@ def month_partial(
     service = _service(request, session, now)
     today_period = Period.of(today)
     period = _resolve(service, raw, today_period)
-    return render(request, "partials/month_panel.html", **_context(service, period, today_period))
+    return render(
+        request,
+        "partials/month_panel.html",
+        closing=closing_of(request, session, now, period),
+        **_context(service, period, today_period),
+    )
 
 
 def _respond(
@@ -125,10 +132,12 @@ def _respond(
     error: bool = False,
     warning: bool = False,
 ) -> HTMLResponse:
+    session.commit()  # the archive's database copy must contain this change
     service = _service(request, session, now)
     response = render(
         request,
         "partials/month_panel.html",
+        closing=closing_of(request, session, now, period),
         **_context(service, period, Period.of(today)),
     )
     tone = "error" if error else "warning" if warning else "success"
