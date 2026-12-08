@@ -340,3 +340,19 @@ def test_a_seller_rule_can_leave_named_lines_out_of_the_deduction(
     assert CostDeductionService(db_session).effective(line.record) == line.effective_percent
     service.set_cost_deduction("T1", Decimal(100))  # the invoice's own setting wins
     assert service.overview(OCT).costs[0].cost.deductible_vat == pln("23.00")
+
+
+def test_an_invoice_belongs_to_the_month_of_the_sale_not_of_the_paper(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    service = InvoicingService(db_session, clock)
+    data = InvoiceInput(
+        world["acme"], date(2027, 1, 2), date(2026, 12, 31), 14, (line("Work", "10", "100.00"),)
+    )
+    issued = service.issue(service.create_draft(data).id).invoice
+    assert str(issued.number).endswith("/01/2027")  # numbered by the issue date
+    assert issued.period == Period(2026, 12)
+    months = MonthService(db_session, clock)
+    assert len(months.overview(Period(2026, 12)).invoices) == 1
+    assert months.overview(Period(2027, 1)).invoices == []
+    assert service.months_with_invoices() == [Period(2027, 1)]

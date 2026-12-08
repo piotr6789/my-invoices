@@ -416,7 +416,7 @@ class InvoiceRepository:
             select(InvoiceRow)
             .where(
                 or_(
-                    InvoiceRow.issue_date.between(period.first_day, period.last_day),
+                    InvoiceRow.sale_date.between(period.first_day, period.last_day),
                     and_(
                         InvoiceRow.correction_year == period.year,
                         InvoiceRow.correction_month == period.month,

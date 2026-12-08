@@ -202,11 +202,11 @@ class Invoice:
 
     @property
     def period(self) -> Period:
-        """The accounting month: that of the issue date (unverified assumption), unless a
-        correction says otherwise."""
+        """The accounting month: that of the sale date (when the service was performed), unless a
+        correction says otherwise. The number still follows the issue date."""
         if self.correction is not None:
             return self.correction.accounting
-        return Period.of(self.issue_date)
+        return Period.of(self.sale_date)
 
     @property
     def is_issued(self) -> bool:
