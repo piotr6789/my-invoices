@@ -30,6 +30,7 @@ def build_templates(
         smoney=formatting.format_signed_money,
         pct=formatting.format_percent,
         date=formatting.format_date,
+        datetime=formatting.format_datetime,
         signclass=formatting.sign_class,
         tone=formatting.badge_tone,
     )

@@ -9,6 +9,7 @@ import structlog
 from fastapi import FastAPI
 from starlette.middleware.gzip import GZipMiddleware
 
+from myinvoices import localtime
 from myinvoices.api import health
 from myinvoices.config import Settings, get_settings
 from myinvoices.db.session import make_engine, make_session_factory, run_migrations, session_scope
@@ -132,7 +133,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = build_templates(
         settings.version, settings.ksef_env, demo_mode=settings.demo_active
     )
-    app.state.clock = lambda: datetime.now().astimezone()
+    app.state.clock = localtime.now
     app.state.sync = None
     try:
         app.state.ksef_client = build_ksef_client(

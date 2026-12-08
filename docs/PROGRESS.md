@@ -90,3 +90,4 @@
 - Month-closing instructions in the app (`/settings/guide`).
 - An invoice rejected by KSeF can be reopened, fixed and issued again, keeping its number or taking the next one.
 - An issued invoice that has not been sent can be taken back to a draft (owner request); anything KSeF may have stays immutable.
+- Challenge: the app showed times one hour behind, because the container runs in UTC and "system local time" meant UTC. The app now works in `Europe/Warsaw` (`localtime.py`); the database stays in UTC.

@@ -4,10 +4,11 @@ Presentation layer only: values stay ``Decimal`` all the way, rounding is ROUND_
 floats are rejected. Thousands are separated by a non-breaking space so figures never wrap.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from myinvoices.domain.money import Currency, Money
+from myinvoices.localtime import to_local
 
 NBSP = "\N{NO-BREAK SPACE}"
 MINUS = "\N{MINUS SIGN}"  # typographic minus, same width as a plus sign
@@ -65,6 +66,12 @@ def format_percent(value: Decimal | int | str, places: int = 2, *, signed: bool 
 
 def format_date(value: date) -> str:
     return f"{value.day:02d}.{value.month:02d}.{value.year}"
+
+
+def format_datetime(value: datetime) -> str:
+    """A stored (UTC) moment as Polish date and time."""
+    local = to_local(value)
+    return f"{format_date(local)} {local:%H:%M}"
 
 
 def badge_tone(ticker: str) -> int:

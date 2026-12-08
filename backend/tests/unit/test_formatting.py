@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -6,6 +6,7 @@ import pytest
 from myinvoices.domain.money import Currency, Money
 from myinvoices.web.formatting import (
     format_date,
+    format_datetime,
     format_money,
     format_number,
     format_percent,
@@ -91,3 +92,9 @@ class TestSignedMoney:
     def test_zero_and_values_rounding_to_zero_have_no_sign(self) -> None:
         assert format_signed_money(Money.of("0", Currency.PLN)) == f"0,00{NBSP}zł"
         assert format_signed_money(Money.of("0.004", Currency.PLN)) == f"+0,00{NBSP}zł"
+
+
+def test_stored_utc_moments_are_shown_in_polish_time() -> None:
+    assert format_datetime(datetime(2026, 12, 8, 9, 55, tzinfo=UTC)) == "08.12.2026 10:55"
+    assert format_datetime(datetime(2026, 7, 8, 9, 55, tzinfo=UTC)) == "08.07.2026 11:55"
+    assert format_datetime(datetime(2026, 12, 31, 23, 30, tzinfo=UTC)) == "01.01.2027 00:30"
