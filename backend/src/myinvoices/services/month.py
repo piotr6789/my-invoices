@@ -93,6 +93,15 @@ class MonthOverview:
     history: list[BookingRevision]
     reference: dict[ObligationKind, Decimal] = field(default_factory=dict)
 
+    @property
+    def total_due(self) -> Money:
+        """All booked obligations together; a VAT surplus is not netted against the others."""
+        return _total(self.obligations)
+
+    @property
+    def left_to_pay(self) -> Money:
+        return _total([v for v in self.obligations if v.paid_at is None])
+
     def comparison(self) -> list[tuple[ObligationKind, Decimal, Decimal, Decimal]]:
         """(kind, ours, inFakt, difference) for every obligation with a reference amount."""
         shown = self.obligations or self.preview
@@ -106,6 +115,14 @@ class MonthOverview:
             for v in shown
             if v.obligation.kind in self.reference
         ]
+
+
+def _total(views: list[ObligationView]) -> Money:
+    total = Money.zero(Currency.PLN)
+    for view in views:
+        if view.obligation.amount.amount > 0:
+            total += view.obligation.amount
+    return total
 
 
 class MonthService:

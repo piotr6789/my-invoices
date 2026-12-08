@@ -94,3 +94,4 @@
 - The month-closing instructions open on the current month (the owner takes over from inFakt with December 2026) and explain in plain words why a payer insuring only themselves files DRA alone.
 - Document archive (owner request): `data/archive/<year>/<month>/` is filled by the app (accepted sales invoices with XML and UPO, cost XML, the downloaded JPK_V7M, a database copy; refreshed hourly and when the page is opened) and takes imports (JPK receipt, ZUS DRA confirmation, bank confirmations) on the archive page and inside the month guide.
 - ZUS DRA is filled in and sent in eZUS (owner decision 2026-12-08: no DRA generator in the app). A KEDU export would be possible, but the schema names fields only by position, so it would need a filed sample to be built without guessing.
+- The month screen shows the sum of all transfers above the three obligation cards, with what is still unpaid (owner request).

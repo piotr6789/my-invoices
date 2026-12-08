@@ -10,7 +10,10 @@ from myinvoices.db.repositories import CostRepository
 from myinvoices.db.tax_repositories import PayeeAccountRepository
 from myinvoices.domain.cost_invoice import CostInvoice
 from myinvoices.domain.money import Currency, Money
+from myinvoices.domain.period import Period
 from myinvoices.domain.tax import ObligationKind
+from myinvoices.services.month import MonthService
+from myinvoices.web.formatting import format_money
 from tests.integration.test_invoicing_ui import (
     add_contractor,
     invoice_form,
@@ -172,6 +175,24 @@ def test_payment_markers_and_account_copy_button(client: TestClient) -> None:
     assert "Cofnij opłacenie" in paid.text
     undone = client.post("/partials/month/paid", data=PERIOD | {"kind": "zus"})
     assert "Cofnij opłacenie" not in undone.text
+
+
+def test_the_sum_of_all_transfers_is_shown_and_shrinks_with_payments(client: TestClient) -> None:
+    issue_november(client)
+    client.post("/partials/month/complete", data=PERIOD)
+    booked = client.post("/partials/month/book", data=PERIOD).text
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        service = MonthService(session, client.app.state.clock)  # type: ignore[attr-defined]
+        overview = service.overview(Period(2026, 11))
+    amounts = {v.obligation.kind: v.obligation.amount.amount for v in overview.obligations}
+    assert overview.total_due.amount == sum(a for a in amounts.values() if a > 0)
+    assert "Razem do przelania" in booked
+    assert format_money(overview.total_due) in booked
+    assert "0 z 3" in booked
+    paid = client.post("/partials/month/paid", data=PERIOD | {"kind": "zus", "value": "true"}).text
+    assert "1 z 3" in paid
+    left = overview.total_due.amount - amounts[ObligationKind.ZUS]
+    assert format_money(left, Currency.PLN) in paid
 
 
 def test_deadline_strip_lists_unpaid_obligations_of_booked_months(client: TestClient) -> None:
