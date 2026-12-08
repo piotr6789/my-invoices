@@ -10,6 +10,7 @@
     {% if not is_current %}<a class="btn" href="/month">Bieżący</a>{% endif %}
     <a class="btn" href="/month?period={{ next_key }}" aria-label="Następny miesiąc">→</a>
     <a class="btn" href="/jpk?period={{ '%d-%02d'|format(period.year, period.month) }}">Pliki JPK</a>
+    <a class="btn" href="/archive?period={{ period_key }}">Archiwum</a>
   </nav>
 </header>
 

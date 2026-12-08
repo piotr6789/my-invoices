@@ -12,6 +12,7 @@ from myinvoices.services.errors import ServiceError
 from myinvoices.services.jpk import PROFILE_FIELDS, JpkFile, JpkService
 from myinvoices.web.deps import DbSession, Now, Today, keep_form
 from myinvoices.web.render import render
+from myinvoices.web.routes_archive import archive_of
 
 router = APIRouter(include_in_schema=False, dependencies=[Depends(keep_form)])
 
@@ -93,9 +94,11 @@ def download_v7m(
 ) -> Response:
     chosen = Period.parse(period)
     try:
-        return _download(JpkService(session, lambda: now).v7m(chosen, correction=correction))
+        file = JpkService(session, lambda: now).v7m(chosen, correction=correction)
     except ServiceError as error:
         return _page(request, session, now, today, chosen, error.messages, 409)
+    archive_of(request).keep_jpk(chosen, file.name, file.content, now)
+    return _download(file)
 
 
 @router.get("/jpk/ewp.xml", response_model=None)

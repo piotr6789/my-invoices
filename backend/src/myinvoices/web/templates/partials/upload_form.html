@@ -1,0 +1,9 @@
+{# One import into the month's archive. Needs: kind (UploadKind), period_key, back. #}
+<form class="upload" method="post" action="/archive/upload" enctype="multipart/form-data">
+  <input type="hidden" name="period" value="{{ period_key }}">
+  <input type="hidden" name="kind" value="{{ kind.value }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label for="file-{{ kind.value }}">{{ kind.label }}</label>
+  <input id="file-{{ kind.value }}" class="input" type="file" name="file" required accept=".pdf,.xml,.xades,.p7s,.zip,.png,.jpg,.jpeg,.txt">
+  <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Dodaj do archiwum</button>
+</form>

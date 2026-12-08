@@ -158,3 +158,13 @@
 .guide ol.steps { list-style: decimal; }
 .guide ul.steps { list-style: disc; }
 .guide .muted { margin-top: var(--space-3); }
+.guide li a, .guide p a { text-decoration: underline; } /* not told apart by colour alone */
+
+/* Archive: one import per row, files with their size and an optional remove button. */
+.upload { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.upload input[type="file"] { min-width: 0; }
+@media (max-width: 40rem) { .upload { grid-template-columns: minmax(0, 1fr); } }
+.file-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.file-list a { overflow-wrap: anywhere; }
+.file-list form { margin-left: auto; }

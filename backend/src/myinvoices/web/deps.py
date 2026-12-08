@@ -21,6 +21,7 @@ FLASH_MESSAGES = {
     "ksef_pending": "Faktura u KSeF, jeszcze przetwarzana: sprawdź status za chwilę",
     "ksef_rejected": "KSeF odrzucił fakturę, powód na stronie faktury",
     "deleted": "Usunięto",
+    "file_added": "Plik dodany do archiwum",
     "reopened": "Faktura wróciła do szkicu: popraw ją i wystaw ponownie",
     "accounts_partial": "Zapisane, ale nie wszystkie rachunki są uzupełnione",
 }
