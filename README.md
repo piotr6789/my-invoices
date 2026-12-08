@@ -19,7 +19,7 @@ your financial data never leaves your machine.
 
 ## Why this project exists
 
-A freelancer invoicing one or two companies a month repeats the same ritual: same contractors, only
+A freelancer billing companies for hours worked repeats the same monthly ritual: same contractors, only
 hours and rates change, invoices go to KSeF, cost invoices come back from KSeF, and VAT, income tax
 and ZUS must be known and paid on time. Hosted accounting tools do far more than that, send your data
 to a third party and are not pleasant to use. This project is built around three ideas:

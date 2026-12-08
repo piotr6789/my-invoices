@@ -1,7 +1,7 @@
 # 00 — Vision and requirements
 
 ## Problem
-A B2B contractor invoices one or two companies per month for hours worked. The job is repetitive:
+A B2B contractor invoices companies monthly for hours worked. The job is repetitive:
 same contractors, only hours/rates change; then invoices go to KSeF, cost invoices are pulled from
 KSeF, and the monthly VAT, income tax and ZUS have to be known and paid on time. inFakt does this,
 but the owner uses a small fraction of it and wants an own, private, nicer tool.
