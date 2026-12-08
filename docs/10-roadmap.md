@@ -153,16 +153,21 @@ Prepared now (no KSeF writes):
 - [x] Layout shift on pages with Polish text fixed (latin-ext font preloaded)
 
 Gated on Phase 10 (calibration) and the owner's explicit go-ahead:
-- [ ] Parallel run on real months: compare every number with inFakt, first on the real read-only
-      KSeF data, until the differences are explained
-- [ ] First real KSeF send on TEST only, then `KSEF_ENV=prod` with the owner watching
+- [x] Parallel run on real months: figures compared with inFakt, the owner reports they agree
+      (2026-12-08; November 2026 is still booked by inFakt)
+- [x] KSeF send verified on TEST, then production sending enabled with a confirmation per invoice
+      (2026-12-07, ADR-0008)
+- [x] Document archive per month with imports, and an automatic month-closing checklist
+- [ ] Settle December 2026 entirely in the app (first own month)
 - [ ] Retire inFakt (owner's goal: replace it completely)
 - [x] Choose the license (MIT), make the repo public (existing history kept), enable branch
       protection and runner approval rules
 
-## Phase 10 — Tax policy review and calibration (next; gates the KSeF send)
-Postponed by the owner until the other phases were done; now the blocker for sending anything to
-KSeF. Use the inFakt comparison on the month screen as the working tool.
+## Phase 10 — Tax policy review and calibration (mostly done)
+Postponed by the owner until the other phases were done. Use the inFakt comparison on the month
+screen as the working tool. Still open: the rules tagged `unverified` in `docs/03-calculations.md`
+and the engine gaps below that were not needed so far (VAT surplus carry-over, automation of the
+annual health settlement).
 - [ ] Revisit how ZUS, ryczałt and VAT-7 are calculated, together with the owner: rounding rules,
       per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
       due dates and holidays, ZUS schedule, accounting-month rules at month boundaries
