@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <h1>Faktura {{ invoice.number }}</h1>
+    <h1>{{ "Faktura korygująca" if invoice.correction else "Faktura" }} {{ invoice.number }}</h1>
     <p>Wystawiona {{ invoice.issue_date|date }} · termin płatności {{ invoice.due_date|date }}</p>
   </div>
   <div class="filters">
@@ -16,6 +16,13 @@
 {% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
 <div class="screen">
+  {% if invoice.correction %}
+  <section class="card" aria-labelledby="h-correction">
+    <h2 id="h-correction" class="card-head">Korekta faktury {{ invoice.correction.original_number }}</h2>
+    <p>{{ invoice.correction.reason }}</p>
+    <p class="muted">Rozliczana w miesiącu {{ "%02d.%d"|format(invoice.correction.accounting.month, invoice.correction.accounting.year) }}. Poniżej stan po korekcie, a kwoty w podsumowaniu to różnica.</p>
+  </section>
+  {% endif %}
   <section class="card" aria-labelledby="h-ksef">
     <div class="card-head">
       <h2 id="h-ksef">KSeF</h2>
@@ -25,17 +32,44 @@
       <div><dt>Tryb</dt><dd>{{ ksef_env }}{% if ksef_env == "fake" %} (nic nie jest wysyłane){% endif %}</dd></div>
       {% if invoice.ksef_number %}<div><dt>Numer KSeF</dt><dd class="num">{{ invoice.ksef_number }}</dd></div>{% endif %}
       {% if record.ksef.reference %}<div><dt>Numer referencyjny</dt><dd class="num">{{ record.ksef.reference }}</dd></div>{% endif %}
-      {% if record.ksef.sent_at %}<div><dt>Wysłano</dt><dd>{{ record.ksef.sent_at.astimezone().strftime("%d.%m.%Y %H:%M") }}</dd></div>{% endif %}
+      {% if record.ksef.sent_at %}<div><dt>Wysłano</dt><dd>{{ record.ksef.sent_at|datetime }}</dd></div>{% endif %}
       {% if record.ksef.error %}<div><dt>Powód odrzucenia</dt><dd>{{ record.ksef.error }}</dd></div>{% endif %}
     </dl>
     <div class="actions">
-      {% if record.ksef.state in ("none", "rejected") and ksef_available %}
-      <form method="post" action="/invoices/{{ record.id }}/ksef/send"><button type="submit" class="btn btn--primary">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</button></form>
+      {% if record.ksef.state in ("none", "rejected") and ksef_available and ksef_sends %}
+      <a class="btn btn--primary" href="/invoices/{{ record.id }}/ksef/confirm">{{ "Wyślij ponownie do KSeF" if record.ksef.state == "rejected" else "Wyślij do KSeF" }}</a>
+      {% elif record.ksef.state == "accepted" and record.ksef.reference and ksef_available %}
+      <a class="btn" href="/invoices/{{ record.id }}/ksef/upo.xml" download>Pobierz UPO</a>
       {% elif record.ksef.state == "pending" %}
       <form method="post" action="/invoices/{{ record.id }}/ksef/refresh"><button type="submit" class="btn">Sprawdź status</button></form>
       {% endif %}
     </div>
   </section>
+
+  {% if record.ksef.state == "rejected" %}
+  <section class="card card--form" aria-labelledby="h-reopen">
+    <h2 id="h-reopen" class="card-head">Popraw odrzuconą fakturę</h2>
+    <p class="muted">KSeF jej nie przyjął. Wróci do szkicu: poprawiasz, wystawiasz i wysyłasz ponownie.</p>
+    <form method="post" action="/invoices/{{ record.id }}/reopen">
+      <p class="actions">
+        <button type="submit" class="btn btn--primary">Popraw odrzuconą fakturę</button>
+        <button type="submit" class="btn" name="renumber" value="yes">Popraw i nadaj następny numer</button>
+      </p>
+    </form>
+    <p class="muted">Następny numer wybierz tylko wtedy, gdy ten jest już zajęty w KSeF przez inną fakturę (np. wystawioną w innym programie). Jeśli to ta sama faktura dotarła tam wcześniej, nie wystawiaj jej drugi raz.</p>
+  </section>
+  {% endif %}
+
+  {% if record.ksef.state == "none" %}
+  <section class="card card--form" aria-labelledby="h-unissue">
+    <h2 id="h-unissue" class="card-head">Cofnij do szkicu</h2>
+    <p class="muted">Faktura nie poszła jeszcze do KSeF, więc możesz ją poprawić. Zachowa numer. Jeśli PDF trafił już do klienta, nie cofaj: wystaw korektę. Po błędzie połączenia przy wysyłce sprawdź najpierw w Aplikacji Podatnika KSeF, czy faktura tam nie dotarła.</p>
+    <form method="post" action="/invoices/{{ record.id }}/reopen">
+      <p><label><input type="checkbox" required> Klient nie dostał jeszcze tej faktury</label></p>
+      <p><button type="submit" class="btn">Cofnij do szkicu</button></p>
+    </form>
+  </section>
+  {% endif %}
 
   <section class="parties" aria-label="Strony">
     <div class="card party">
@@ -77,5 +111,26 @@
     {% include "partials/invoice_totals.html" %}
     <p class="muted">Słownie: {{ invoice.total_in_words }}</p>
   </section>
+
+  {% if record.ksef.state != "rejected" %}
+  <section class="card card--form" aria-labelledby="h-correct">
+    <h2 id="h-correct" class="card-head">Koryguj</h2>
+    <p class="muted">Wystawionej faktury nie można zmienić. Błąd naprawia faktura korygująca.</p>
+    <form method="post" action="/invoices/{{ record.id }}/correct" autocomplete="off">
+      <div class="form-grid">
+        <div class="field"><label for="c-reason">Przyczyna korekty</label><input id="c-reason" class="input" name="reason" value="{{ typed('/invoices/' ~ record.id ~ '/correct', 'reason') }}" maxlength="300" required></div>
+        <div class="field"><label for="c-kind">Rodzaj</label><select id="c-kind" class="input" name="kind">
+          <option value="mistake">Błąd na fakturze (miesiąc oryginału)</option>
+          <option value="change">Zmiana po wystawieniu, np. rabat (bieżący miesiąc)</option>
+        </select></div>
+      </div>
+      <p class="actions">
+        <button type="submit" class="btn">Utwórz korektę</button>
+        <button type="submit" class="btn" name="zero" value="yes">Anuluj fakturę korektą</button>
+      </p>
+      <p class="muted">„Anuluj” tworzy szkic korekty ze wszystkimi ilościami 0, na przykład gdy faktura trafiła do złej firmy lub została wystawiona dwa razy. Sprawdzasz go, wystawiasz i wysyłasz tak jak każdą fakturę.</p>
+    </form>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

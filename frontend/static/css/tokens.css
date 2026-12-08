@@ -11,26 +11,26 @@
 
 :root {
   /* Surfaces: airy, blue-tinted whites */
-  --bg: light-dark(#F3F8FE, #1D2C40);
-  --surface: light-dark(#FFFFFF, #263A54);
-  --surface-2: light-dark(#E9F2FC, #31496A);
-  --border: light-dark(#DAE6F4, #43638A);
+  --bg: light-dark(#F3F8FE, #263A54);
+  --surface: light-dark(#FFFFFF, #2F4764);
+  --surface-2: light-dark(#E9F2FC, #365274);
+  --border: light-dark(#DAE6F4, #52729B);
 
   /* Text */
   --text: light-dark(#12253B, #EAF2FB);
-  --text-muted: light-dark(#4F657F, #B0C4DB);
+  --text-muted: light-dark(#4F657F, #D0DDEC);
 
   /* Accent: pastel sky blue fills with dark navy text; darker blue only where text sits on white */
   --primary: light-dark(#8EC5F7, #7DB8F0);
   --on-primary: light-dark(#0F2A47, #0B1B2D);
-  --primary-soft: light-dark(#E3F0FD, #345A86);
-  --on-primary-soft: light-dark(#1F5C9E, #BBDDFB);
-  --link: light-dark(#2563A8, #8EC5F7);
+  --primary-soft: light-dark(#E3F0FD, #3F6896);
+  --on-primary-soft: light-dark(#1F5C9E, #D2E8FC);
+  --link: light-dark(#2563A8, #AAD4FB);
 
   /* Result colors (always paired with a sign, never color alone) */
   --gain: light-dark(#0E7A5C, #4ADE9E);
   --gain-soft: light-dark(#DCF5EC, #10382C);
-  --loss: light-dark(#C42B37, #FF8A93);
+  --loss: light-dark(#C42B37, #FFA5AB);
   --loss-soft: light-dark(#FDE7E9, #3D1A20);
   --warn: light-dark(#8A5A00, #F6C76B);
   --warn-soft: light-dark(#FFF1D1, #3B2D0E);
@@ -45,17 +45,17 @@
 
   --shadow-color: light-dark(rgb(18 37 59 / 0.08), rgb(0 0 0 / 0.45));
   --shadow-sm: 0 1px 2px var(--shadow-color), 0 8px 24px -12px var(--shadow-color);
-  --skeleton-base: light-dark(#E6EFFA, #31496A);
-  --skeleton-shine: light-dark(#F5FAFF, #43638A);
+  --skeleton-base: light-dark(#E6EFFA, #365274);
+  --skeleton-shine: light-dark(#F5FAFF, #52729B);
 
   /* Typography */
-  --font-sans: "Plus Jakarta Sans Variable", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --text-2xl: 2.5rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable Text", system-ui, sans-serif;
+  --text-xs: 0.71875rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.125rem;
 
   /* Spacing (4px grid) */
   --space-1: 0.25rem;

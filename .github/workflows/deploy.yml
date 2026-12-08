@@ -20,7 +20,7 @@ permissions:
 jobs:
   deploy:
     name: Test, build, health-gated swap, clean up
-    if: github.repository == 'piotr6789/my-invoices'
+    if: github.repository == 'piotr6789/my-invoices' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, windows, my-invoices]
     timeout-minutes: 30
     env:

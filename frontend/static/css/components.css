@@ -190,6 +190,15 @@
   box-shadow: var(--shadow-sm);
   animation: toast-in var(--dur-med) var(--ease-out), toast-out var(--dur-med) var(--ease-out) 2.7s forwards;
 }
+.toast--success, .toast--warning, .toast--error { border: 1px solid currentColor; font-weight: 600; }
+.toast--success { background: var(--gain-soft); color: var(--gain); }
+.toast--warning { background: var(--warn-soft); color: var(--warn); }
+.toast--error { background: var(--loss-soft); color: var(--loss); }
+/* A sign next to the colour, so the outcome never depends on colour alone. */
+.toast--success::before { content: "✓ "; }
+.toast--warning::before { content: "! "; }
+.toast--error::before { content: "✕ "; }
+.toast--warning, .toast--error { animation-delay: 0s, 6s; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(0.75rem); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(0.75rem); } }
 @media (min-width: 60rem) { .toast-region { inset: auto var(--space-6) var(--space-6) auto; justify-items: end; } }

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Wysłać fakturę {{ invoice.number }} do KSeF?</h1>
+    <p>{% if ksef_env == "prod" %}To prawdziwe, nieodwracalne wysłanie: nabywca dostanie tę fakturę. Błąd naprawisz tylko korektą.{% else %}Tryb {{ ksef_env }}: faktura nie trafi do nabywcy.{% endif %}</p>
+  </div>
+</header>
+
+<div class="screen">
+  <section class="card" aria-labelledby="h-check">
+    <h2 id="h-check" class="card-head">Sprawdź przed wysłaniem</h2>
+    <dl class="obligation-meta">
+      <div><dt>Nabywca</dt><dd>{{ invoice.contractor.name }}</dd></div>
+      <div><dt>NIP nabywcy</dt><dd class="num">{{ invoice.contractor.nip }}</dd></div>
+      <div><dt>Data wystawienia</dt><dd>{{ invoice.issue_date|date }}</dd></div>
+      <div><dt>Data sprzedaży</dt><dd>{{ invoice.sale_date|date }}</dd></div>
+      <div><dt>Termin płatności</dt><dd>{{ invoice.due_date|date }}</dd></div>
+      {% if invoice.seller %}<div><dt>Konto do zapłaty</dt><dd class="num">{{ invoice.seller.bank_account }}</dd></div>{% endif %}
+      {% for ln in invoice.lines %}<div><dt>{{ ln.name }}</dt><dd class="num">{{ ln.quantity.normalize()|string if ln.quantity != ln.quantity.to_integral_value() else ln.quantity|int }} × {{ ln.unit_net|money }}, VAT {{ ln.vat_rate.label }}</dd></div>{% endfor %}
+      <div><dt>{{ "Różnica netto" if invoice.correction else "Netto" }}</dt><dd class="num">{{ totals.net|money }}</dd></div>
+      <div><dt>{{ "Różnica VAT" if invoice.correction else "VAT" }}</dt><dd class="num">{{ totals.vat|money }}</dd></div>
+      <div><dt>{{ "Różnica brutto" if invoice.correction else "Brutto" }}</dt><dd class="num">{{ totals.gross|money }}</dd></div>
+    </dl>
+    {% if invoice.issue_date != today %}<p class="notice" role="note">Data wystawienia jest inna niż dzisiejsza. Upewnij się, że tak ma być.</p>{% endif %}
+    <form method="post" action="/invoices/{{ record.id }}/ksef/send">
+      <p><label><input type="checkbox" name="confirm" value="yes" required> Sprawdziłem dane i chcę wysłać tę fakturę</label></p>
+      <div class="actions">
+        <button type="submit" class="btn btn--primary">Wyślij do KSeF</button>
+        <a class="btn" href="/invoices/{{ record.id }}">Anuluj</a>
+      </div>
+    </form>
+    <p class="muted">Coś się nie zgadza? <a href="/invoices/{{ record.id }}">Wróć do faktury</a> i użyj „{{ "Popraw odrzuconą fakturę" if record.ksef.state == "rejected" else "Cofnij do szkicu" }}”.</p>
+  </section>
+</div>
+{% endblock %}

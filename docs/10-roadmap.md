@@ -153,29 +153,33 @@ Prepared now (no KSeF writes):
 - [x] Layout shift on pages with Polish text fixed (latin-ext font preloaded)
 
 Gated on Phase 10 (calibration) and the owner's explicit go-ahead:
-- [ ] Parallel run on real months: compare every number with inFakt, first on the real read-only
-      KSeF data, until the differences are explained
-- [ ] First real KSeF send on TEST only, then `KSEF_ENV=prod` with the owner watching
+- [x] Parallel run on real months: figures compared with inFakt, the owner reports they agree
+      (2026-12-08; November 2026 is still booked by inFakt)
+- [x] KSeF send verified on TEST, then production sending enabled with a confirmation per invoice
+      (2026-12-07, ADR-0008)
+- [x] Document archive per month with imports, and an automatic month-closing checklist
+- [ ] Settle December 2026 entirely in the app (first own month)
 - [ ] Retire inFakt (owner's goal: replace it completely)
-- [ ] Choose the license, publish from a fresh repo (see `docs/PUBLISHING.md`), enable branch
+- [x] Choose the license (MIT), make the repo public (existing history kept), enable branch
       protection and runner approval rules
 
-## Phase 10 — Tax policy review and calibration (next; gates the KSeF send)
-Postponed by the owner until the other phases were done; now the blocker for sending anything to
-KSeF. Use the inFakt comparison on the month screen as the working tool.
-- [ ] Revisit how ZUS, ryczałt and VAT-7 are calculated, together with the owner: rounding rules,
-      per-cost-type VAT deduction percentages (the unexplained inFakt VAT-7 gap in OPEN-QUESTIONS),
-      due dates and holidays, ZUS schedule, accounting-month rules at month boundaries
-- [ ] Compare several real months against inFakt, then mark the rules `verified` in `docs/03-calculations.md`
-- [ ] Lump-sum revenue threshold tracker for contribution brackets (carried over from Phase 6)
-- [ ] Add regression tests for every rule changed
-- [ ] Engine gaps found while planning (2026-12-02): ryczałt base reductions (paid social contributions and
-      part of the health contribution), health contribution by yearly-revenue bracket with the annual
-      settlement, Labour Fund, ZUS variant changing within a year, VAT surplus carried to the next month,
-      cost deduction percentages per category (50% mixed-use), correction invoices (korekty) in the month
-      they belong to, revenue recognition date (issue, sale or payment), historical invoice import
-- [ ] Ground truth: a folder of the owner's past invoices, registers and filed declarations; the engine must
+## Phase 10 — Tax policy review and calibration (done, 2026-12-08)
+The inFakt comparison on the month screen stays as the working tool. Rules and their confidence are
+in `docs/03-calculations.md`.
+- [x] Rounding, deduction percentages, due dates and holidays, ZUS schedule and month-boundary rules
+      reviewed; a sales invoice now counts in the month of the earlier of its sale and issue dates
+- [x] Compare several real months against inFakt (ryczałt: 30 of 30 months to the grosz; VAT-7: June 2026 to the grosz, other months differ only by explained items)
+- [x] Lump-sum revenue threshold tracker for contribution brackets (yearly report card, 2026 rules)
+- [x] Add regression tests for every rule changed (income tax like inFakt, seller deduction rules, calibrated month)
+- [x] Engine gaps: contribution deductions from the ryczałt base, health brackets and annual settlement
+      figures, Labour Fund and ZUS changes within a year, VAT surplus carry-over, deduction per seller,
+      correcting invoices, historical import, cash-method cost invoices flagged
+- [x] Ground truth: a folder of the owner's past invoices, registers and filed declarations; the engine must
       reproduce every month to the grosz (golden tests on synthetic look-alikes, real data stays in `data/`)
+
+Known limits, accepted: VAT refunds, exempt and foreign sales are not supported; the payment date of
+cash-method purchases is not tracked; VAT of an invoice issued in a month before its sale is counted
+in the issue month. Some rules rest on secondary sources and are tagged so.
 
 ## Phase 11 — Tax-change watcher (owner idea, after calibration)
 An agent behind a button: reads current tax and social-security news, analyses the owner's documents

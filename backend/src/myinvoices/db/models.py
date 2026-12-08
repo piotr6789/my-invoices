@@ -6,7 +6,16 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Date,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from myinvoices.db.base import Base, DecimalText, UtcDateTime
@@ -41,7 +50,9 @@ class ContractorRow(Base):
 class InvoiceRow(Base):
     __tablename__ = "invoices"
     __table_args__ = (
-        UniqueConstraint("number_year", "number_month", "number_seq", name="uq_invoices_number"),
+        UniqueConstraint(
+            "number_year", "number_month", "number_seq", "number_kind", name="uq_invoices_number"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -50,6 +61,14 @@ class InvoiceRow(Base):
     number_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     number_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     number_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    number_kind: Mapped[str] = mapped_column(String(3), default="", server_default="")
+    # set on correcting invoices only
+    corrects_id: Mapped[int | None] = mapped_column(
+        ForeignKey("invoices.id", name="fk_invoices_corrects_id_invoices"), nullable=True
+    )
+    correction_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    correction_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    correction_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     issue_date: Mapped[date] = mapped_column(Date, index=True)
     sale_date: Mapped[date] = mapped_column(Date)
     payment_term_days: Mapped[int] = mapped_column(Integer)
@@ -64,6 +83,7 @@ class InvoiceRow(Base):
     ksef_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     ksef_sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     ksef_xml: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    ksef_upo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
 
     # snapshots, refreshed while the invoice is a draft and frozen at issue time
     buyer_name: Mapped[str] = mapped_column(String(200))
@@ -82,6 +102,7 @@ class InvoiceRow(Base):
         cascade="all, delete-orphan",
         order_by="InvoiceLineRow.position",
     )
+    corrects: Mapped[InvoiceRow | None] = relationship(remote_side=[id])  # noqa: A003 - the column above
 
 
 class InvoiceLineRow(Base):
@@ -98,6 +119,8 @@ class InvoiceLineRow(Base):
     vat_percent: Mapped[Decimal] = mapped_column(DecimalText(10))
     # Lump-sum income tax rate of the line in percent; NULL = the rate from the tax rules.
     income_tax_rate: Mapped[Decimal | None] = mapped_column(DecimalText(10), nullable=True)
+    # True for the "before" lines of a correcting invoice
+    before: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     invoice: Mapped[InvoiceRow] = relationship(back_populates="lines")
 
@@ -188,6 +211,25 @@ class ContributionPaymentRow(Base):
     labor_fund: Mapped[Decimal] = mapped_column(DecimalText(20), default=Decimal(0))
 
 
+class JpkProfileRow(Base):
+    """Singleton row (id = 1): the owner's data the JPK files need, as a JSON object."""
+
+    __tablename__ = "jpk_profile"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[str] = mapped_column(Text)
+
+
+class AnnualContributionRow(Base):
+    """Contributions really paid in a calendar year, as the annual tax return needs them."""
+
+    __tablename__ = "annual_contributions"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    social: Mapped[Decimal] = mapped_column(DecimalText(20))
+    health: Mapped[Decimal] = mapped_column(DecimalText(20))
+
+
 class PayeeAccountRow(Base):
     """Where each obligation is paid (stored only in the local database, never in git)."""
 
@@ -205,6 +247,7 @@ class DeductionRuleRow(Base):
     seller_nip: Mapped[str] = mapped_column(String(20), primary_key=True)
     percent: Mapped[Decimal] = mapped_column(DecimalText(10))
     note: Mapped[str] = mapped_column(String(200), default="")
+    excluded_line: Mapped[str] = mapped_column(String(100), default="", server_default="")
 
 
 class MonthStateRow(Base):

@@ -10,8 +10,8 @@
 </header>
 
 <section class="card" aria-labelledby="h-list">
-  <div class="card-head">
-    <h2 id="h-list">Lista</h2>
+  <h2 id="h-list" class="visually-hidden">Lista faktur</h2>
+  <div class="toolbar">
     <form class="filters" hx-get="/partials/invoices" hx-trigger="change" hx-target="#invoices-content" hx-indicator="#invoices" hx-push-url="false">
       <select class="input" name="period" aria-label="Miesiąc">
         <option value="">Wszystkie miesiące</option>

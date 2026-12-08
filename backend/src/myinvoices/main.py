@@ -9,26 +9,33 @@ import structlog
 from fastapi import FastAPI
 from starlette.middleware.gzip import GZipMiddleware
 
+from myinvoices import localtime
 from myinvoices.api import health
 from myinvoices.config import Settings, get_settings
 from myinvoices.db.session import make_engine, make_session_factory, run_migrations, session_scope
+from myinvoices.domain.period import Period
 from myinvoices.integrations.ksef.factory import (
     KsefEnvironmentNotEnabledError,
     build_ksef_client,
 )
 from myinvoices.integrations.ksef.fake import FakeKsefClient
+from myinvoices.integrations.ksef.xades import CertificateError, KsefCertificate
 from myinvoices.observability.logging import configure_logging
 from myinvoices.observability.metrics import Metrics
 from myinvoices.observability.middleware import ObservabilityMiddleware
+from myinvoices.services.archive import Archive, ArchiveService
 from myinvoices.services.backup import BackupError, create_backup, is_due
 from myinvoices.services.demo import seed_demo, seed_demo_inbox
 from myinvoices.services.ksef_sync import SyncCoordinator
 from myinvoices.web import routes as web_routes
 from myinvoices.web import (
+    routes_archive,
     routes_contractors,
     routes_costs,
     routes_exports,
+    routes_guide,
     routes_invoices,
+    routes_jpk,
     routes_month,
     routes_reports,
     routes_tax,
@@ -53,6 +60,50 @@ async def run_scheduled_backups(settings: Settings, clock: Callable[[], datetime
         except BackupError:
             logger.exception("backup_failed")
         await asyncio.sleep(BACKUP_CHECK_SECONDS)
+
+
+def refresh_archive(app: FastAPI) -> None:
+    """Keep the folders of the running and the previous month filled without being asked."""
+    settings: Settings = app.state.settings
+    current = Period.of(app.state.clock().date())
+    first = Period.parse(settings.first_month)
+    with session_scope(app.state.session_factory) as session:
+        service = ArchiveService(
+            session,
+            Archive(settings.archive_dir),
+            settings.db_path,
+            app.state.clock,
+            app.state.ksef_client,
+            settings.ksef_env,
+        )
+        for period in (current.previous, current):
+            if period >= first:
+                service.refresh(period)
+
+
+async def run_scheduled_archive(app: FastAPI) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(refresh_archive, app)
+        except Exception:  # a locked file or a KSeF hiccup must not stop the schedule
+            structlog.get_logger("myinvoices.archive").exception("archive_refresh_failed")
+        await asyncio.sleep(BACKUP_CHECK_SECONDS)
+
+
+def _load_ksef_certificate(settings: Settings) -> KsefCertificate | None:
+    """The configured KSeF certificate, or None (a broken one is logged, never fatal)."""
+    if not settings.ksef_cert_file or not settings.ksef_key_file:
+        return None
+    password = settings.ksef_key_password
+    try:
+        return KsefCertificate.load(
+            settings.data_dir / settings.ksef_cert_file,
+            settings.data_dir / settings.ksef_key_file,
+            password.get_secret_value() if password else None,
+        )
+    except (CertificateError, ValueError) as error:
+        structlog.get_logger("myinvoices").warning("ksef_certificate_unusable", reason=str(error))
+        return None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -93,13 +144,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 seed_demo_inbox(client)
             if settings.ksef_sync_on_start:
                 startup_sync = asyncio.create_task(asyncio.to_thread(app.state.sync.run, "start"))
-        backups: asyncio.Task[None] | None = None
+        schedules: list[asyncio.Task[None]] = []
         if app.state.session_factory is not None and not settings.demo_active:
-            backups = asyncio.create_task(run_scheduled_backups(settings, app.state.clock))
+            schedules = [
+                asyncio.create_task(run_scheduled_backups(settings, app.state.clock)),
+                asyncio.create_task(run_scheduled_archive(app)),
+            ]
         yield
-        if backups is not None:
-            backups.cancel()
-            await asyncio.gather(backups, return_exceptions=True)
+        for task in schedules:
+            task.cancel()
+        await asyncio.gather(*schedules, return_exceptions=True)
         if startup_sync is not None:
             await asyncio.gather(startup_sync, return_exceptions=True)
         if app.state.engine is not None:
@@ -113,7 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.templates = build_templates(
         settings.version, settings.ksef_env, demo_mode=settings.demo_active
     )
-    app.state.clock = lambda: datetime.now().astimezone()
+    app.state.clock = localtime.now
     app.state.sync = None
     try:
         app.state.ksef_client = build_ksef_client(
@@ -121,10 +175,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.clock,
             token=settings.ksef_token.get_secret_value() if settings.ksef_token else None,
             nip=settings.ksef_nip,
-            allow_send=settings.ksef_allow_send,
+            certificate=_load_ksef_certificate(settings),
+            allow_send=settings.ksef_allow_send and not settings.demo_active,
+            app_env=settings.env,
         )
     except KsefEnvironmentNotEnabledError:
         app.state.ksef_client = None  # features needing KSeF are disabled and say so
+    app.state.templates.env.globals["ksef_sends"] = app.state.ksef_client is not None and (
+        settings.ksef_env == "fake" or settings.ksef_allow_send
+    )
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(ObservabilityMiddleware, metrics=metrics)
     app.add_middleware(SecurityHeadersMiddleware)
@@ -133,7 +192,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_contractors.router)
     app.include_router(routes_costs.router)
     app.include_router(routes_month.router)
+    app.include_router(routes_archive.router)
     app.include_router(routes_tax.router)
+    app.include_router(routes_jpk.router)
+    app.include_router(routes_guide.router)
     app.include_router(routes_reports.router)
     app.include_router(routes_exports.router)
     app.include_router(web_routes.router)

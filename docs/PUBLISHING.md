@@ -16,9 +16,13 @@ Not to be run before Phase 10 and the owner's go-ahead. Nothing here changes the
    Create the public repo, push `public` as `main`, then run the audit with `--strict` there.
 3. **License.** `LICENSE` currently says "all rights reserved". Choose one (for example MIT) and
    replace the file and the README license section.
-4. **Repo settings.** Branch protection on `main`, require approval for workflows from outside
-   contributors, secret scanning and Dependabot on. The self-hosted runner must never run pull
-   request code from forks (the deploy workflow already runs only on pushes to `main`).
+4. **Repo settings.** Right after the visibility flip run `python scripts/harden_repo.py`: approval
+   for every outside contributor's workflow, read-only default token, secret scanning with push
+   protection, Dependabot alerts and a `protect-main` ruleset (PR required, no force-push). GitHub
+   refuses most of these while the repo is private on a free plan, hence "right after". The
+   self-hosted runner must never run pull request code: `test_workflow_safety.py` fails the build
+   if a workflow using it gets a `pull_request`-like trigger, and `deploy.yml` is limited to `main`.
+   Keep the runner under a normal (non-admin) Windows account.
 5. **Content.** Screenshots come from `scripts/screenshots.py` (demo data only). Re-run
    `scripts/privacy_check.py` and read the README once as a stranger would.
 6. **Local-only files** (`.env`, `data/`, `.privacy-denylist.local`) stay out: they are git-ignored

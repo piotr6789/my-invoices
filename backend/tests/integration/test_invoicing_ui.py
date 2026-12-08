@@ -345,3 +345,15 @@ def test_new_line_partial_offers_the_statutory_income_tax_rates(client: TestClie
     assert 'name="rate_2"' in html
     assert ">12%</option>" in html
     assert ">12,5%</option>" in html
+
+
+def test_a_discount_line_with_a_negative_price_can_be_saved(client: TestClient) -> None:
+    setup_seller(client)
+    add_contractor(client)
+    form = invoice_form(1)
+    form |= {"name_2": "Inne", "qty_2": "1", "unit_2": "szt.", "price_2": "-239,00", "vat_2": "23%"}
+    assert client.post("/invoices", data=form, follow_redirects=False).status_code == 303
+    detail = client.get("/invoices/1").text
+    assert "Inne" in detail
+    compact = "".join(detail.split())  # also drops the non-breaking spaces of the amounts
+    assert "24881,00" in compact  # 21 120 + 4 000 - 239

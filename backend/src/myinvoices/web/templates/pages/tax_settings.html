@@ -11,27 +11,27 @@
 {% if errors %}<div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
 <div class="screen">
-  <form class="card" method="post" action="/settings/taxes/rates" autocomplete="off">
+  <form class="card card--form" method="post" action="/settings/taxes/rates" autocomplete="off">
     <h2 class="card-head">Stawki</h2>
     <div class="form-grid">
-      <div class="field"><label for="rate">Stawka ryczałtu (%)</label><input id="rate" class="input" name="rate" value="{{ rate }}" inputmode="decimal" required></div>
-      <div class="field"><label for="deduction">Domyślne odliczenie VAT od kosztów (%)</label><input id="deduction" class="input" name="deduction" value="{{ deduction }}" inputmode="decimal" required></div>
+      <div class="field"><label for="rate">Stawka ryczałtu (%)</label><input id="rate" class="input" name="rate" value="{{ typed('/settings/taxes/rates', 'rate', rate) }}" inputmode="decimal" required></div>
+      <div class="field"><label for="deduction">Domyślne odliczenie VAT od kosztów (%)</label><input id="deduction" class="input" name="deduction" value="{{ typed('/settings/taxes/rates', 'deduction', deduction) }}" inputmode="decimal" required></div>
     </div>
     <p><button class="btn btn--primary" type="submit">Zapisz stawki</button></p>
   </form>
 
-  <form class="card" method="post" action="/settings/taxes/accounts" autocomplete="off">
+  <form class="card card--form" method="post" action="/settings/taxes/accounts" autocomplete="off">
     <h2 class="card-head">Rachunki do zapłaty</h2>
     <div class="form-grid">
-      <div class="field"><label for="acc-zus">ZUS</label><input id="acc-zus" class="input" name="zus" value="{{ accounts.get(kinds[0][0], '') }}"></div>
-      <div class="field"><label for="acc-tax">Ryczałt (urząd skarbowy)</label><input id="acc-tax" class="input" name="income_tax" value="{{ accounts.get(kinds[1][0], '') }}"></div>
-      <div class="field"><label for="acc-vat">VAT-7 (urząd skarbowy)</label><input id="acc-vat" class="input" name="vat7" value="{{ accounts.get(kinds[2][0], '') }}"></div>
+      <div class="field"><label for="acc-zus">ZUS</label><input id="acc-zus" class="input" name="zus" value="{{ typed('/settings/taxes/accounts', 'zus', accounts.get(kinds[0][0], '')) }}"></div>
+      <div class="field"><label for="acc-tax">Ryczałt (urząd skarbowy)</label><input id="acc-tax" class="input" name="income_tax" value="{{ typed('/settings/taxes/accounts', 'income_tax', accounts.get(kinds[1][0], '')) }}"></div>
+      <div class="field"><label for="acc-vat">VAT-7 (urząd skarbowy)</label><input id="acc-vat" class="input" name="vat7" value="{{ typed('/settings/taxes/accounts', 'vat7', accounts.get(kinds[2][0], '')) }}"></div>
     </div>
     <p class="muted">Numery kont są przechowywane wyłącznie w lokalnej bazie.</p>
     <p><button class="btn btn--primary" type="submit">Zapisz rachunki</button></p>
   </form>
 
-  <section class="card" aria-labelledby="h-zus">
+  <section class="card card--form" aria-labelledby="h-zus">
     <h2 id="h-zus" class="card-head">Składki ZUS</h2>
     <p class="muted">Każdy wpis obowiązuje od wskazanego miesiąca do następnego wpisu. Gdy składki się zmienią, dodaj nowy wpis.</p>
     {% if zus %}
@@ -52,16 +52,16 @@
     {% endif %}
     <form method="post" action="/settings/taxes/zus" autocomplete="off">
       <div class="form-grid">
-        <div class="field"><label for="z-month">Od miesiąca (RRRR-MM)</label><input id="z-month" class="input" name="month" placeholder="2026-11" required></div>
-        <div class="field"><label for="z-social">Społeczne</label><input id="z-social" class="input" name="social" inputmode="decimal" required></div>
-        <div class="field"><label for="z-health">Zdrowotna</label><input id="z-health" class="input" name="health" inputmode="decimal" required></div>
-        <div class="field"><label for="z-fp">Fundusz Pracy</label><input id="z-fp" class="input" name="labor_fund" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field"><label for="z-month">Od miesiąca</label><input id="z-month" class="input" name="month" type="text" data-picker="month" placeholder="RRRR-MM" required value="{{ typed('/settings/taxes/zus', 'month') }}"></div>
+        <div class="field"><label for="z-social">Społeczne</label><input id="z-social" class="input" name="social" inputmode="decimal" required value="{{ typed('/settings/taxes/zus', 'social') }}"></div>
+        <div class="field"><label for="z-health">Zdrowotna</label><input id="z-health" class="input" name="health" inputmode="decimal" required value="{{ typed('/settings/taxes/zus', 'health') }}"></div>
+        <div class="field"><label for="z-fp">Fundusz Pracy</label><input id="z-fp" class="input" name="labor_fund" inputmode="decimal" placeholder="0,00" value="{{ typed('/settings/taxes/zus', 'labor_fund') }}"></div>
       </div>
       <p><button class="btn btn--primary" type="submit">Dodaj lub zmień wpis</button></p>
     </form>
   </section>
 
-  <section class="card" aria-labelledby="h-paid">
+  <section class="card card--form" aria-labelledby="h-paid">
     <h2 id="h-paid" class="card-head">Zapłacone składki ZUS</h2>
     <p class="muted">Kwoty z historii wpłat w eZUS. Składki społeczne i połowa zdrowotnej obniżają przychód w miesiącu wpłaty (ryczałt). Roczne rozliczenie zdrowotnej wpisz jako większą składkę zdrowotną. Miesiąc bez wpisu korzysta z harmonogramu powyżej.</p>
     {% if payments %}
@@ -82,16 +82,16 @@
     {% endif %}
     <form method="post" action="/settings/taxes/payments" autocomplete="off">
       <div class="form-grid">
-        <div class="field"><label for="p-date">Data wpłaty (RRRR-MM-DD)</label><input id="p-date" class="input" name="paid_on" placeholder="2026-12-17" required></div>
-        <div class="field"><label for="p-social">Społeczne</label><input id="p-social" class="input" name="social" inputmode="decimal" placeholder="0,00"></div>
-        <div class="field"><label for="p-health">Zdrowotna</label><input id="p-health" class="input" name="health" inputmode="decimal" placeholder="0,00"></div>
-        <div class="field"><label for="p-fp">Fundusz Pracy</label><input id="p-fp" class="input" name="labor_fund" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field"><label for="p-date">Data wpłaty</label><input id="p-date" class="input" name="paid_on" type="text" data-picker="date" placeholder="RRRR-MM-DD" required value="{{ typed('/settings/taxes/payments', 'paid_on') }}"></div>
+        <div class="field"><label for="p-social">Społeczne</label><input id="p-social" class="input" name="social" inputmode="decimal" placeholder="0,00" value="{{ typed('/settings/taxes/payments', 'social') }}"></div>
+        <div class="field"><label for="p-health">Zdrowotna</label><input id="p-health" class="input" name="health" inputmode="decimal" placeholder="0,00" value="{{ typed('/settings/taxes/payments', 'health') }}"></div>
+        <div class="field"><label for="p-fp">Fundusz Pracy</label><input id="p-fp" class="input" name="labor_fund" inputmode="decimal" placeholder="0,00" value="{{ typed('/settings/taxes/payments', 'labor_fund') }}"></div>
       </div>
       <p><button class="btn btn--primary" type="submit">Dodaj wpłatę</button></p>
     </form>
   </section>
 
-  <section class="card" aria-labelledby="h-rules">
+  <section class="card card--form" aria-labelledby="h-rules">
     <h2 id="h-rules" class="card-head">Odliczenie VAT wg sprzedawcy</h2>
     <p class="muted">Domyślny procent dla wszystkich faktur danego sprzedawcy (np. 50% dla paliwa). Procent ustawiony na konkretnej fakturze ma pierwszeństwo.</p>
     {% if rules %}
@@ -99,7 +99,7 @@
       <thead><tr><th>NIP sprzedawcy</th><th class="num-col">Odliczenie</th><th>Notatka</th><th></th></tr></thead>
       <tbody>
         {% for nip, percent, note in rules %}
-        <tr><td class="cell-main">{{ nip }}</td><td class="num-col num">{{ percent|pct(places=0) }}</td><td>{{ note }}</td>
+        <tr><td class="cell-main">{{ nip }}</td><td class="num-col num">{{ percent|pct(places=0) }}</td><td>{{ note }}{% if nip in excluded_lines %} <span class="muted">(bez pozycji: {{ excluded_lines[nip] }})</span>{% endif %}</td>
           <td><form method="post" action="/settings/taxes/rules/delete"><input type="hidden" name="seller_nip" value="{{ nip }}"><button class="btn btn--ghost" type="submit">Usuń</button></form></td></tr>
         {% endfor %}
       </tbody>
@@ -107,9 +107,10 @@
     {% endif %}
     <form method="post" action="/settings/taxes/rules" autocomplete="off">
       <div class="form-grid">
-        <div class="field"><label for="r-nip">NIP sprzedawcy</label><input id="r-nip" class="input" name="seller_nip" inputmode="numeric" required></div>
-        <div class="field"><label for="r-percent">Odliczenie (%)</label><input id="r-percent" class="input" name="percent" inputmode="decimal" required></div>
-        <div class="field"><label for="r-note">Notatka</label><input id="r-note" class="input" name="note" maxlength="200"></div>
+        <div class="field"><label for="r-nip">NIP sprzedawcy</label><input id="r-nip" class="input" name="seller_nip" inputmode="numeric" required value="{{ typed('/settings/taxes/rules', 'seller_nip') }}"></div>
+        <div class="field"><label for="r-percent">Odliczenie (%)</label><input id="r-percent" class="input" name="percent" inputmode="decimal" required value="{{ typed('/settings/taxes/rules', 'percent') }}"></div>
+        <div class="field"><label for="r-note">Notatka</label><input id="r-note" class="input" name="note" maxlength="200" value="{{ typed('/settings/taxes/rules', 'note') }}"></div>
+        <div class="field"><label for="r-excluded">Pomiń pozycje zawierające</label><input id="r-excluded" class="input" name="excluded_line" maxlength="100" value="{{ typed('/settings/taxes/rules', 'excluded_line') }}"></div>
       </div>
       <p><button class="btn btn--primary" type="submit">Dodaj lub zmień regułę</button></p>
     </form>

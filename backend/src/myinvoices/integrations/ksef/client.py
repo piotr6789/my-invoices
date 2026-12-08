@@ -82,6 +82,10 @@ class KsefClient(Protocol):
 
     def get_submission_status(self, reference: str) -> SubmissionStatus: ...
 
+    def get_upo(self, reference: str) -> bytes:
+        """The official receipt (UPO, XML) of an accepted submission. Read-only."""
+        ...
+
     def fetch_purchase_invoices(self, since: datetime | None) -> FetchResult:
         """Purchase invoices (we are the buyer) stored since ``since``, inclusive (all if None)."""
         ...

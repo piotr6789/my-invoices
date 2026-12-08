@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -19,6 +19,7 @@ from myinvoices.db.repositories import (
 )
 from myinvoices.domain.invoice import (
     DEFAULT_VAT_METHOD,
+    Correction,
     Invoice,
     InvoiceError,
     InvoiceLine,
@@ -86,7 +87,7 @@ class InvoicingService:
         return InvoiceInput(contractor_id, today, today, term, lines)
 
     # -- building and saving -------------------------------------------------------------------
-    def _build(self, data: InvoiceInput) -> Invoice:
+    def _build(self, data: InvoiceInput, *, allow_zero: bool = False) -> Invoice:
         problems: list[str] = []
         contractor = self.contractors.get(data.contractor_id)
         if contractor is None:
@@ -95,6 +96,9 @@ class InvoicingService:
             problems.append("Dodaj co najmniej jedną pozycję")
         lines: list[InvoiceLine] = []
         for index, line in enumerate(data.lines, start=1):
+            if line.quantity == 0 and not allow_zero:
+                problems.append(f"Pozycja {index}: {_translate('quantity must be positive')}")
+                continue
             try:
                 lines.append(
                     InvoiceLine(
@@ -122,16 +126,87 @@ class InvoicingService:
             seller=self.sellers.get(),
         )
 
+    def start_correction(
+        self, invoice_id: int, reason: str, *, mistake: bool, today: date, to_zero: bool = False
+    ) -> InvoiceRecord:
+        """A draft correcting an issued invoice, prefilled with its current lines.
+
+        A mistake on the original counts in the original's month, a later change (such as a
+        discount) in the month the correction is issued.
+        """
+        record = self.invoices.get(invoice_id)
+        if record is None:
+            raise ServiceError("Nie znaleziono faktury")
+        original_id = self.invoices.original_id(invoice_id) or invoice_id
+        original = self.invoices.get(original_id)
+        if original is None or not original.invoice.is_issued:
+            raise ServiceError("Korygować można tylko wystawioną fakturę")
+        earlier = self.invoices.corrections_of(original_id)
+        if any(not c.invoice.is_issued for c in earlier):
+            raise ServiceError("Ta faktura ma już szkic korekty")
+        if not reason.strip():
+            raise ServiceError("Podaj przyczynę korekty")
+        source = (earlier[-1] if earlier else original).invoice
+        first = original.invoice
+        lines = source.lines
+        if to_zero:
+            if all(line.quantity == 0 for line in source.lines):
+                raise ServiceError("Ta faktura jest już skorygowana do zera")
+            lines = tuple(replace(line, quantity=Decimal(0)) for line in source.lines)
+        correction = Correction(
+            str(first.number),
+            first.issue_date,
+            first.ksef_number,
+            reason.strip()[:300],
+            source.lines,
+            first.period if mistake else Period.of(today),
+        )
+        draft = Invoice(
+            source.contractor,
+            today,
+            first.sale_date,
+            first.payment_term_days,
+            lines,
+            vat_method=first.vat_method,
+            seller=self.sellers.get(),
+            correction=correction,
+        )
+        return self.invoices.add_correction_draft(
+            original_id, original.contractor_id, draft, self.clock()
+        )
+
     def create_draft(self, data: InvoiceInput) -> InvoiceRecord:
         invoice = self._build(data)
         return self.invoices.add_draft(data.contractor_id, invoice, self.clock())
 
     def update_draft(self, invoice_id: int, data: InvoiceInput) -> InvoiceRecord:
-        invoice = self._build(data)
+        record = self.invoices.get(invoice_id)
+        correcting = record is not None and record.invoice.correction is not None
+        invoice = self._build(data, allow_zero=correcting)
+        if record is not None and record.invoice.correction is not None:
+            # the buyer of a correction is the buyer of the corrected invoice
+            invoice = replace(
+                invoice,
+                contractor=record.invoice.contractor,
+                correction=record.invoice.correction,
+            )
+        if record is not None:
+            invoice = replace(invoice, number=record.invoice.number)  # kept when reopened
         try:
             return self.invoices.update_draft(invoice_id, invoice)
         except RepositoryError as error:
             raise ServiceError(_repository_message(error)) from error
+
+    def reopen(self, invoice_id: int, *, renumber: bool = False) -> InvoiceRecord:
+        """KSeF does not have it (never sent, or refused): edit it and issue it again."""
+        record = self.invoices.get(invoice_id)
+        if record is None:
+            raise ServiceError("Nie znaleziono faktury")
+        if not record.invoice.is_issued or record.ksef.state not in ("none", "rejected"):
+            raise ServiceError("Cofnąć można tylko fakturę niewysłaną albo odrzuconą przez KSeF")
+        if self.invoices.corrections_of(invoice_id):
+            raise ServiceError("Ta faktura ma korektę: usuń najpierw jej szkic")
+        return self.invoices.reopen(invoice_id, renumber=renumber)
 
     def delete_draft(self, invoice_id: int) -> None:
         try:
@@ -161,8 +236,18 @@ class InvoicingService:
             record.invoice.lines,
             vat_method=record.invoice.vat_method,
             seller=seller,
+            correction=record.invoice.correction,
         )
-        number = next_number(self.invoices.issued_numbers(), fresh.period)
+        if fresh.correction is not None:
+            fresh = replace(fresh, contractor=record.invoice.contractor)
+        issue_month = Period.of(fresh.issue_date)
+        reserved = record.invoice.number  # set only on a reopened invoice
+        if reserved and reserved.period == issue_month and record.ksef.state != "renumber":
+            number = reserved
+        else:
+            number = next_number(
+                self.invoices.issued_numbers(), issue_month, correction=fresh.correction is not None
+            )
         try:
             issued = fresh.issue(number)
         except InvoiceError as error:
@@ -184,14 +269,16 @@ class InvoicingService:
         )
 
     def months_with_invoices(self) -> Sequence[Period]:
-        return sorted({r.invoice.period for r in self.invoices.search()}, reverse=True)
+        # The list is filtered by issue date, so its month picker offers issue months.
+        months = {Period.of(r.invoice.issue_date) for r in self.invoices.search()}
+        return sorted(months, reverse=True)
 
 
 _TRANSLATIONS = {
     "line name is required": "podaj nazwę",
     "quantity must be positive": "ilość musi być większa od zera",
-    "unit net price must not be negative": "cena nie może być ujemna",
     "cannot issue an invoice without lines": "faktura nie ma pozycji",
+    "the correction changes nothing": "Korekta nic nie zmienia: popraw pozycje",
 }
 
 

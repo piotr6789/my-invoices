@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% set key = '%d-%02d'|format(period.year, period.month) %}
+{% set period_key = key %}
+{% set back = "guide" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Zamknięcie miesiąca krok po kroku</h1>
+    <p>Rozliczany miesiąc: <strong>{{ period.label_pl }}</strong>. Wykonuj kroki po kolei.</p>
+  </div>
+  <nav class="filters" aria-label="Wybór miesiąca">
+    <a class="btn" href="/settings/guide?period={{ '%d-%02d'|format(period.previous.year, period.previous.month) }}" aria-label="Poprzedni miesiąc">←</a>
+    <a class="btn" href="/settings/guide?period={{ '%d-%02d'|format(period.next.year, period.next.month) }}" aria-label="Następny miesiąc">→</a>
+    <a class="btn" href="/settings">Ustawienia</a>
+  </nav>
+</header>
+
+<div class="screen guide">
+  {% if unfinished %}
+  <div class="notice" role="status">Miesiąc {{ unfinished.period.label_pl }} nie jest jeszcze zamknięty (do zrobienia: {{ unfinished.open_steps }}). <a href="/settings/guide?period={{ '%d-%02d'|format(unfinished.period.year, unfinished.period.month) }}">Pokaż instrukcję dla tego miesiąca</a></div>
+  {% endif %}
+
+  <section class="card" aria-labelledby="h-dates">
+    <h2 id="h-dates" class="card-head">Terminy</h2>
+    <dl class="obligation-meta">
+      <div><dt>ZUS: deklaracja DRA i przelew</dt><dd class="num">{{ early|date }}</dd></div>
+      <div><dt>Ryczałt: przelew</dt><dd class="num">{{ early|date }}</dd></div>
+      <div><dt>VAT: JPK_V7M i przelew</dt><dd class="num">{{ late|date }}</dd></div>
+    </dl>
+    <p class="muted">Terminy przesunięte już z weekendów i świąt. Kwoty z aplikacji to szacunek do własnej kontroli, nie porada podatkowa.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-sales">
+    <h2 id="h-sales" class="card-head">1. Faktury sprzedaży (pod koniec miesiąca)</h2>
+    <ol class="steps">
+      <li><a href="/invoices/new">Faktury → Nowa faktura</a>: wybierz kontrahenta, popraw godziny, pozycje i stawki.</li>
+      <li>Sprawdź <strong>obie daty</strong>: formularz podpowiada dzisiejszą. Aplikacja zalicza fakturę do miesiąca <strong>wcześniejszej</strong> z dat wystawienia i sprzedaży, więc faktura za {{ period.label_pl }} musi mieć co najmniej datę sprzedaży z tego miesiąca. Numer faktury wynika z daty wystawienia.</li>
+      <li>Datę wystawienia ustawiaj na dzień, w którym faktycznie wysyłasz fakturę do KSeF. Najprościej wystawić i wysłać ją ostatniego dnia miesiąca. Data wstecz oznacza dla KSeF tryb offline24 z terminem do następnego dnia roboczego, którego aplikacja nie obsługuje w całości.</li>
+      <li>Kliknij <strong>Wystaw fakturę</strong>. Nadaje to numer i blokuje edycję. Dopóki faktura nie poszła do KSeF ani do klienta, możesz użyć <strong>Cofnij do szkicu</strong>.</li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="h-ksef">
+    <h2 id="h-ksef" class="card-head">2. Wysyłka do KSeF (w dniu wystawienia)</h2>
+    <ol class="steps">
+      <li>Na stronie faktury kliknij <strong>Wyślij do KSeF</strong>.</li>
+      <li>Na ekranie potwierdzenia sprawdź nabywcę, NIP, kwoty i daty. <strong>Wysyłki nie da się cofnąć.</strong> Potwierdź.</li>
+      <li>Poczekaj na status przyjęcia i numer KSeF. Gdy faktura jest przetwarzana, kliknij <strong>Sprawdź status</strong>.</li>
+      <li>Pobierz <strong>UPO</strong> i <strong>PDF</strong>.</li>
+    </ol>
+    <p class="muted">Błąd na przyjętej fakturze: sekcja „Koryguj” na stronie faktury. Zła firma albo faktura wystawiona dwa razy: „Anuluj fakturę korektą”, potem (jeśli trzeba) nowa faktura. Korektę też wysyłasz do KSeF.</p>
+    <p class="muted">Faktura odrzucona: przeczytaj powód. Przy chwilowym problemie KSeF wyślij ponownie. Przy błędzie w treści kliknij „Popraw odrzuconą fakturę”, popraw, wystaw i wyślij.</p>
+    <p class="muted">Błąd połączenia podczas wysyłki: zanim ponowisz, sprawdź w Aplikacji Podatnika KSeF, czy faktura tam nie dotarła.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-costs">
+    <h2 id="h-costs" class="card-head">3. Faktury kosztowe (na początku następnego miesiąca)</h2>
+    <ol class="steps">
+      <li><a href="/costs">Koszty</a> → <strong>Pobierz z KSeF</strong>.</li>
+      <li>Jeśli pojawi się lista faktur, których nie udało się odczytać, wyjaśnij to przed dalszymi krokami.</li>
+      <li>Przy prywatnych zakupach wyłącz <strong>Rozliczaj</strong>.</li>
+      <li>W widoku <a href="/month?period={{ key }}">Miesiąc</a> sprawdź procent odliczenia VAT przy każdym koszcie (np. 50% dla paliwa, leasingu, telefonu).</li>
+    </ol>
+    <p class="muted">Aplikacja widzi tylko koszty z KSeF. Koszt należy do miesiąca, w którym dostał numer KSeF.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-book">
+    <h2 id="h-book" class="card-head">4. Księgowanie</h2>
+    <ol class="steps">
+      <li>Otwórz <a href="/month?period={{ key }}">Miesiąc: {{ period.label_pl }}</a>.</li>
+      <li>Sprawdź, że są wszystkie faktury, nie ma szkiców i każda ma numer KSeF.</li>
+      <li>Kliknij <strong>Oznacz jako kompletny</strong>, potem <strong>Zaksięguj miesiąc</strong>.</li>
+      <li>Jeśli później dojdzie koszt albo korekta za ten miesiąc, kliknij <strong>Zaksięguj ponownie</strong> i sprawdź, co się zmieniło. Jeśli JPK był już wysłany, wyślij jego korektę (krok 5).</li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="h-jpk">
+    <h2 id="h-jpk" class="card-head">5. JPK_V7M (do {{ late|date }})</h2>
+    <ol class="steps">
+      <li>Otwórz <a href="/jpk?period={{ key }}">Pliki JPK za {{ period.label_pl }}</a>.</li>
+      <li>Porównaj „Do zapłaty” z kwotą VAT w widoku Miesiąc. Mają być takie same.</li>
+      <li>Kliknij <strong>Pobierz JPK_V7M</strong>.</li>
+      <li>W <a href="https://e-mikrofirma.mf.gov.pl/jpk-client" target="_blank" rel="noopener">Kliencie JPK WEB</a> wgraj plik, podpisz (np. profilem zaufanym) i wyślij.</li>
+      <li>Sprawdź <a href="https://e-mikrofirma.mf.gov.pl/jpk-client/status" target="_blank" rel="noopener">status wysyłki</a>, aż da się pobrać <strong>UPO</strong>. Bez UPO plik nie jest złożony.</li>
+    </ol>
+    <p class="muted">Poprawka po wysłaniu: „Pobierz jako korektę” i ta sama droga. Nadwyżka VAT przechodzi na następny miesiąc po zaksięgowaniu; księguj miesiące po kolei.</p>
+    {% set kind = upload_kinds.JPK_UPO %}{% include "partials/upload_form.html" %}
+  </section>
+
+  <section class="card" aria-labelledby="h-dra">
+    <h2 id="h-dra" class="card-head">6. ZUS DRA (do {{ early|date }})</h2>
+    <p>DRA to comiesięczna deklaracja „tyle składek należy się za ten miesiąc”. Wypełniasz ją i wysyłasz w całości w serwisie ZUS; sam przelew to osobna czynność (krok 7).</p>
+    <ol class="steps">
+      <li>Zaloguj się do <a href="https://www.zus.pl/portal/logowanie.npi" target="_blank" rel="noopener">eZUS</a> i otwórz zakładkę <strong>ePłatnik</strong>. Jeśli jej nie widać, włącz ją w ustawieniach profilu.</li>
+      <li>Wybierz <strong>Dodaj dokument → ZUS DRA</strong> i przejdź do kreatora. Okres: {{ period.label_pl }}.</li>
+      <li>Zaznacz <strong>Płatnik opłaca składki wyłącznie za siebie</strong>. Wtedy wystarczy sam formularz DRA: nie dołączasz raportów imiennych (RCA, RSA), które służą do wykazywania innych ubezpieczonych osób, np. pracowników. Wyjątek: za miesiąc wakacji składkowych raporty są potrzebne.</li>
+      <li>Kliknij <strong>Wylicz</strong> i porównaj kwoty z widokiem <a href="/month?period={{ key }}">Miesiąc</a>. Jeśli się różnią, ustal dlaczego przed wysłaniem.</li>
+      <li>Podpisz (np. profilem zaufanym) i wyślij. Poczekaj, aż dokument zostanie przyjęty, i pobierz potwierdzenie.</li>
+    </ol>
+    <p class="muted">Nazwy przycisków w eZUS mogą się trochę różnić. DRA nie powstaje w tej aplikacji.</p>
+    {% set kind = upload_kinds.DRA %}{% include "partials/upload_form.html" %}
+  </section>
+
+  <section class="card" aria-labelledby="h-pay">
+    <h2 id="h-pay" class="card-head">7. Przelewy</h2>
+    <ol class="steps">
+      <li>W widoku <a href="/month?period={{ key }}">Miesiąc</a>, w sekcji „Do zapłaty”, skopiuj numer konta i kwotę.</li>
+      <li><strong>ZUS</strong> (do {{ early|date }}): zwykły przelew na Twój numer rachunku składkowego.</li>
+      <li><strong>Ryczałt</strong> (do {{ early|date }}): przelew podatkowy na mikrorachunek, symbol PPE, okres {{ '%02dM%02d'|format(period.year % 100, period.month) }}.</li>
+      <li><strong>VAT</strong> (do {{ late|date }}): przelew podatkowy na mikrorachunek, symbol VAT-7, okres {{ '%02dM%02d'|format(period.year % 100, period.month) }}.</li>
+      <li>Po każdym przelewie kliknij <strong>Oznacz jako opłacone</strong>. Potwierdzenia z banku możesz dodać niżej (opcjonalnie).</li>
+    </ol>
+    {% set kind = upload_kinds.PAYMENT %}{% include "partials/upload_form.html" %}
+  </section>
+
+  <section class="card" aria-labelledby="h-archive">
+    <h2 id="h-archive" class="card-head">8. Archiwum</h2>
+    <ol class="steps">
+      <li>Otwórz <a href="/archive?period={{ key }}">Archiwum: {{ period.label_pl }}</a>. Faktury z UPO, koszty, pobrany plik JPK_V7M i kopia bazy są tam już same; brakować mogą tylko pliki dodawane w krokach 5–7.</li>
+      <li>Kliknij <strong>Pobierz całość (ZIP)</strong> i skopiuj plik poza ten komputer.</li>
+      <li>Dokumenty przechowuj co najmniej 5 lat od końca roku, w którym minął termin płatności podatku.</li>
+    </ol>
+  </section>
+
+  {% if closing %}{% include "partials/closing.html" %}
+  {% else %}
+  <section class="card" aria-labelledby="h-done">
+    <h2 id="h-done" class="card-head">Miesiąc jest zamknięty, gdy</h2>
+    <ul class="steps">
+      <li>każda faktura sprzedaży ma numer KSeF i UPO,</li>
+      <li>koszty są pobrane i sprawdzone, a miesiąc zaksięgowany bez zaległych zmian,</li>
+      <li>JPK_V7M ma UPO,</li>
+      <li>DRA jest przyjęta przez ZUS,</li>
+      <li>trzy płatności są zrobione i oznaczone jako opłacone,</li>
+      <li>dokumenty i kopia bazy są w archiwum.</li>
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="h-year">
+    <h2 id="h-year" class="card-head">Raz w roku</h2>
+    <ul class="steps">
+      <li><strong>Styczeń i każda zmiana stawek:</strong> zaktualizuj <a href="/settings/taxes">składki ZUS</a>.</li>
+      <li><strong>Do 30 kwietnia:</strong> PIT-28 (kwoty z <a href="/reports/annual/{{ period.year }}">rozliczenia rocznego</a>) oraz JPK_EWP.</li>
+      <li><strong>Do 20 maja:</strong> roczne rozliczenie składki zdrowotnej w dokumentach ZUS za kwiecień i ewentualna dopłata.</li>
+    </ul>
+    <p class="muted">Przed PIT-28 porównaj zapłacone składki z zaświadczeniem z ZUS.</p>
+  </section>
+</div>
+{% endblock %}

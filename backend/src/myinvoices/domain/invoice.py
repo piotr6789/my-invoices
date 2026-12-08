@@ -65,10 +65,9 @@ class InvoiceLine:
             raise ValueError("line name is required")
         if not isinstance(self.quantity, Decimal):
             raise TypeError("quantity must be Decimal")
-        if self.quantity <= 0:
+        # Zero is meaningful only as the state a correction leaves behind (see Invoice.issue).
+        if self.quantity < 0:
             raise ValueError("quantity must be positive")
-        if self.unit_net.amount < 0:
-            raise ValueError("unit net price must not be negative")
 
     @property
     def net(self) -> Money:
@@ -128,6 +127,36 @@ def compute_totals(
     )
 
 
+def difference(after: InvoiceTotals, before: InvoiceTotals) -> InvoiceTotals:
+    """What a correction changes: the new totals minus the previous ones, per VAT rate."""
+    zero = Money.zero(PLN)
+    new = {s.vat_rate: s for s in after.by_rate}
+    old = {s.vat_rate: s for s in before.by_rate}
+    summaries = []
+    for rate in sorted({*new, *old}, key=lambda r: (-r.percent, r.label)):
+        net = (new[rate].net if rate in new else zero) - (old[rate].net if rate in old else zero)
+        vat = (new[rate].vat if rate in new else zero) - (old[rate].vat if rate in old else zero)
+        summaries.append(RateSummary(rate, net, vat))
+    return InvoiceTotals(after.net - before.net, after.vat - before.vat, tuple(summaries))
+
+
+@dataclass(frozen=True, slots=True)
+class Correction:
+    """What a correcting invoice corrects. The invoice's own lines are the state *after* it."""
+
+    original_number: str
+    original_issue_date: date
+    original_ksef_number: str | None
+    reason: str
+    before: tuple[InvoiceLine, ...]
+    # The month it counts in: the original's for a mistake, the issue month for a later change.
+    accounting: Period
+
+    def __post_init__(self) -> None:
+        if not self.reason.strip():
+            raise ValueError("a correction needs a reason")
+
+
 @dataclass(frozen=True, slots=True)
 class Invoice:
     contractor: Contractor
@@ -140,6 +169,7 @@ class Invoice:
     ksef_number: str | None = None
     vat_method: VatMethod = DEFAULT_VAT_METHOD
     seller: SellerProfile | None = None
+    correction: Correction | None = None
 
     def __post_init__(self) -> None:
         if self.payment_term_days < 0:
@@ -149,7 +179,22 @@ class Invoice:
 
     @property
     def totals(self) -> InvoiceTotals:
-        return compute_totals(self.lines, self.vat_method)
+        """The invoice's effect: for a correction only the difference it makes."""
+        totals = compute_totals(self.lines, self.vat_method)
+        if self.correction is None:
+            return totals
+        return difference(totals, compute_totals(self.correction.before, self.vat_method))
+
+    def revenue_by_rate(self, default: Decimal) -> dict[Decimal, Money]:
+        """Net revenue per lump-sum rate (``default`` for lines without their own)."""
+        revenue: dict[Decimal, Money] = {}
+        before = self.correction.before if self.correction else ()
+        for sign, lines in ((1, self.lines), (-1, before)):
+            for line in lines:
+                rate = line.income_tax_rate if line.income_tax_rate is not None else default
+                net = line.net if sign > 0 else -line.net
+                revenue[rate] = revenue.get(rate, Money.zero(PLN)) + net
+        return revenue
 
     @property
     def due_date(self) -> date:
@@ -157,8 +202,13 @@ class Invoice:
 
     @property
     def period(self) -> Period:
-        """The accounting month: the month of the issue date (unverified assumption)."""
-        return Period.of(self.issue_date)
+        """The accounting month: that of the earlier of the sale and issue dates, unless a
+        correction says otherwise. Revenue arises when the service is performed, at the latest
+        when invoiced; an invoice dated back to the month of the work stays in it even if the
+        sale date was left at today."""
+        if self.correction is not None:
+            return self.correction.accounting
+        return Period.of(min(self.sale_date, self.issue_date))
 
     @property
     def is_issued(self) -> bool:
@@ -181,8 +231,15 @@ class Invoice:
         self._require_draft()
         if not self.lines:
             raise InvoiceError("cannot issue an invoice without lines")
-        if number.period != self.period:
-            raise InvoiceError(f"number {number} does not match issue month {self.period}")
+        if self.correction is None and any(line.quantity == 0 for line in self.lines):
+            raise InvoiceError("quantity must be positive")
+        issued_in = Period.of(self.issue_date)
+        if number.period != issued_in:
+            raise InvoiceError(f"number {number} does not match issue month {issued_in}")
+        if number.correction != (self.correction is not None):
+            raise InvoiceError("only a correction gets a correction number")
+        if self.correction is not None and self.lines == self.correction.before:
+            raise InvoiceError("the correction changes nothing")
         return replace(self, number=number, status=InvoiceStatus.ISSUED)
 
     def with_seller(self, seller: SellerProfile) -> Invoice:

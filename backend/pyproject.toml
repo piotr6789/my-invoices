@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Private, local-first invoicing and tax overview app with KSeF integration"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.121",
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2.6",
     "structlog>=24.4",
@@ -18,6 +18,8 @@ dependencies = [
     "lxml>=6.2.1",
     "httpx>=0.29.0",
     "cryptography>=50.0.2",
+    "signxml>=4",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]
@@ -79,7 +81,7 @@ files = ["src"]
 
 [[tool.mypy.overrides]]
 # ReportLab, lxml and the font package ship no usable type information.
-module = ["reportlab.*", "font_roboto", "lxml.*", "myinvoices.pdf.*", "myinvoices.integrations.ksef.xsd"]
+module = ["reportlab.*", "font_roboto", "lxml.*", "myinvoices.pdf.*", "myinvoices.integrations.ksef.xsd", "myinvoices.integrations.jpk.*"]
 ignore_missing_imports = true
 disallow_subclassing_any = false
 disallow_untyped_calls = false

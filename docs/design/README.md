@@ -23,7 +23,7 @@ a **light pastel blue**. Tokens live in `frontend/static/css/tokens.css` and are
 | `--gain` / `--loss` / `--warn` | green / red / amber | tinted | Results and notices, each with a soft background |
 | `--s1`..`--s6` | blue, mint, peach, light blue, periwinkle, grey | | Chart series, in order |
 
-Typography: **Plus Jakarta Sans** (variable, OFL), self-hosted. Scale 12/14/16/20/28/40.
+Typography: system font stack with **Inter** (variable, OFL, self-hosted) as the portable stand-in for Apple's San Francisco: macOS/iOS use the system font itself, other platforms get Inter. Scale 11.5/13/15/18/24/34 px.
 Spacing: 4px grid. Radius: 10 / 16 / 24 / pill.
 
 ## Motion
@@ -36,3 +36,10 @@ Pulpit (KPIs, revenue bars, split donut, deadlines, recent invoices), Faktury (f
 new-invoice editor with live totals), Koszty (KSeF fetch button with loader and toast, "included in
 booking" markers), Miesiąc (stepper open → complete → booked → needs re-booking, obligations with
 copyable accounts, revision diff), Raporty (year / month), Ustawienia, `/design` gallery.
+
+## Form widgets
+
+- Every `<select class="input">` is replaced by a styled list (rounded, tokens, keyboard: arrows, Home/End, Enter, Escape, type-ahead).
+- Dates are never typed: `<input data-picker="date">` (value `YYYY-MM-DD`) and `data-picker="month"` (`YYYY-MM`) open a Polish calendar (Monday first, "Dziś", month and year navigation).
+- Both are progressive enhancement in `frontend/static/js/widgets.js`: the native control stays in the DOM (hidden), so forms, htmx and validation work unchanged. The button's accessible name is the label plus the visible value.
+- Cards that hold forms use `card--form` for consistent spacing; numeric inputs are left aligned unless they sit in a table or line grid (`input--num`).

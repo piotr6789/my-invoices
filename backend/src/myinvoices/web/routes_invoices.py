@@ -3,21 +3,21 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from threading import Lock
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from myinvoices.db.repositories import InvoiceRecord, InvoiceRepository
+from myinvoices.db.repositories import InvoiceRecord
 from myinvoices.domain.period import Period
 from myinvoices.domain.vat import VAT_RATES
-from myinvoices.integrations.ksef.qr import verification_url
-from myinvoices.pdf.invoice_pdf import render_invoice_pdf
 from myinvoices.services.errors import ServiceError
+from myinvoices.services.invoice_documents import invoice_pdf as render_document
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.settings import SettingsService
-from myinvoices.web.deps import DbSession, Today
+from myinvoices.web.deps import DbSession, Today, keep_form
 from myinvoices.web.forms import (
     INCOME_TAX_RATES,
     LineRow,
@@ -31,6 +31,8 @@ from myinvoices.web.forms import (
 from myinvoices.web.render import render
 
 router = APIRouter(include_in_schema=False)
+
+_SEND_LOCK = Lock()  # one submission at a time: a double click must not send twice
 
 PeriodParam = Annotated[str, Query(pattern=r"^(\d{4}-\d{2})?$")]
 IdParam = Annotated[str, Query(pattern=r"^\d*$")]
@@ -210,6 +212,13 @@ async def _submitted(request: Request) -> tuple[ParsedInvoiceForm, str]:
     return parse_invoice_form(form), form.get("action", "save")
 
 
+def _ksef_flash(request: Request, session: DbSession, invoice_id: int, accepted: str) -> str:
+    """What to announce after talking to KSeF, by where the invoice ended up."""
+    record = _invoicing(request, session).get(invoice_id)
+    state = record.ksef.state if record else ""
+    return {"pending": "ksef_pending", "rejected": "ksef_rejected"}.get(state, accepted)
+
+
 async def _save(
     request: Request, session: DbSession, invoice_id: int | None
 ) -> HTMLResponse | RedirectResponse:
@@ -284,15 +293,8 @@ def invoice_pdf(request: Request, session: DbSession, invoice_id: int) -> Respon
             "Szkic nie ma jeszcze numeru: wystaw fakturę, aby pobrać PDF", status_code=409
         )
     filename = f"Faktura-{str(invoice.number).replace('/', '-')}.pdf"
-    environment = request.app.state.settings.ksef_env
-    xml = InvoiceRepository(session).ksef_xml(invoice_id)
-    qr_payload = None
-    if record.ksef.state == "accepted" and environment != "fake" and xml and invoice.seller:
-        qr_payload = verification_url(
-            environment, invoice.seller.nip.digits, invoice.issue_date, xml
-        )
     return Response(
-        render_invoice_pdf(invoice, qr_payload=qr_payload),
+        render_document(session, record, request.app.state.settings.ksef_env),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
@@ -307,20 +309,76 @@ async def invoice_update(
     return await _save(request, session, invoice_id)
 
 
-@router.post("/invoices/{invoice_id}/ksef/send", response_model=None)
-def invoice_ksef_send(
-    request: Request, session: DbSession, invoice_id: int
+@router.post(
+    "/invoices/{invoice_id}/correct", response_model=None, dependencies=[Depends(keep_form)]
+)
+def invoice_correct(
+    request: Request,
+    session: DbSession,
+    today: Today,
+    invoice_id: int,
+    reason: Annotated[str, Form()] = "",
+    kind: Annotated[str, Form(pattern="^(mistake|change)$")] = "mistake",
+    zero: Annotated[str, Form()] = "",
 ) -> HTMLResponse | RedirectResponse:
-    record = _invoicing(request, session).get(invoice_id)
+    service = _invoicing(request, session)
+    record = service.get(invoice_id)
     if record is None:
         return _not_found(request)
     try:
-        _ksef(request, session).send(invoice_id)
+        draft = service.start_correction(
+            invoice_id, reason, mistake=kind == "mistake", today=today, to_zero=zero == "yes"
+        )
     except ServiceError as error:
         session.rollback()
         return _detail(request, record, error.messages, status_code=400)
     session.commit()
-    return _redirect(f"/invoices/{invoice_id}", "ksef_sent")
+    return _redirect(f"/invoices/{draft.id}", "draft_saved")
+
+
+@router.get("/invoices/{invoice_id}/ksef/confirm", response_model=None)
+def invoice_ksef_confirm(
+    request: Request, session: DbSession, today: Today, invoice_id: int
+) -> HTMLResponse | RedirectResponse:
+    """What is about to leave, before it leaves."""
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    if not record.invoice.is_issued or record.ksef.state not in ("none", "rejected"):
+        return RedirectResponse(f"/invoices/{invoice_id}", status_code=303)
+    return render(
+        request,
+        "pages/ksef_confirm.html",
+        active="invoices",
+        page_title="Wysyłka do KSeF",
+        record=record,
+        invoice=record.invoice,
+        totals=record.invoice.totals,
+        today=today,
+    )
+
+
+@router.post("/invoices/{invoice_id}/ksef/send", response_model=None)
+def invoice_ksef_send(
+    request: Request,
+    session: DbSession,
+    invoice_id: int,
+    confirm: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    with _SEND_LOCK:
+        record = _invoicing(request, session).get(invoice_id)
+        if record is None:
+            return _not_found(request)
+        if confirm != "yes":
+            return RedirectResponse(f"/invoices/{invoice_id}/ksef/confirm", status_code=303)
+        try:
+            _ksef(request, session).send(invoice_id)
+        except ServiceError as error:
+            session.rollback()
+            return _detail(request, record, error.messages, status_code=400)
+        session.commit()
+        flash = _ksef_flash(request, session, invoice_id, "ksef_sent")
+    return _redirect(f"/invoices/{invoice_id}", flash)
 
 
 @router.post("/invoices/{invoice_id}/ksef/refresh", response_model=None)
@@ -336,7 +394,49 @@ def invoice_ksef_refresh(
         session.rollback()
         return _detail(request, record, error.messages, status_code=400)
     session.commit()
-    return _redirect(f"/invoices/{invoice_id}", "ksef_refreshed")
+    return _redirect(
+        f"/invoices/{invoice_id}", _ksef_flash(request, session, invoice_id, "ksef_refreshed")
+    )
+
+
+@router.get("/invoices/{invoice_id}/ksef/upo.xml", response_model=None)
+def invoice_upo(request: Request, session: DbSession, invoice_id: int) -> Response:
+    record = _invoicing(request, session).get(invoice_id)
+    if record is None:
+        return _not_found(request)
+    if request.app.state.ksef_client is None:
+        return _detail(request, record, ["KSeF nie jest dostępny w tym trybie"], status_code=409)
+    try:
+        upo = _ksef(request, session).upo(invoice_id)
+    except ServiceError as error:
+        return _detail(request, record, error.messages, status_code=409)
+    name = f"UPO-{str(record.invoice.number).replace('/', '-')}.xml"
+    return Response(
+        upo,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post("/invoices/{invoice_id}/reopen", response_model=None)
+def invoice_reopen(
+    request: Request,
+    session: DbSession,
+    invoice_id: int,
+    renumber: Annotated[str, Form()] = "",
+) -> HTMLResponse | RedirectResponse:
+    with _SEND_LOCK:  # never while the same invoice may be on its way to KSeF
+        service = _invoicing(request, session)
+        record = service.get(invoice_id)
+        if record is None:
+            return _not_found(request)
+        try:
+            service.reopen(invoice_id, renumber=renumber == "yes")
+        except ServiceError as error:
+            session.rollback()
+            return _detail(request, record, error.messages, status_code=400)
+        session.commit()
+    return _redirect(f"/invoices/{invoice_id}", "reopened")
 
 
 @router.post("/invoices/{invoice_id}/delete", response_model=None)

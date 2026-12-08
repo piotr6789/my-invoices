@@ -60,7 +60,9 @@ If a decision changes, add a new ADR in `docs/adr/` instead of silently divergin
 - KSeF: **the owner does not want anything actually sent to KSeF until the final stage.** Default is
   `KSEF_ENV=fake` (`FakeKsefClient`). The TEST environment (synthetic data only, fictional NIP, own
   test token from `scripts/ksef_test_setup.py`) was approved by the owner on 2026-12-01; sending is enabled
-  there with `MYINVOICES_KSEF_ALLOW_SEND=true` and refused by the factory for DEMO and PROD. Sending to **PRODUCTION** is irreversible and legally
+  there with `MYINVOICES_KSEF_ALLOW_SEND=true`; the factory refuses it for DEMO, and for PROD
+  unless the app itself is the production one. The owner enabled production sending on 2026-12-07:
+  **only the owner confirms a send; Claude never sends anything** (ADR-0008). Sending to **PRODUCTION** is irreversible and legally
   binding: explicit config (`KSEF_ENV=prod`), visible UI indicator, confirmation step, last phase only. Never guess API details: read the
   official docs, record findings in `docs/04-ksef.md` with confidence level.
 - Idempotency: fetching cost invoices twice never creates duplicates (key = KSeF reference number).

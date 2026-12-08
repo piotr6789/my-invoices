@@ -2,8 +2,10 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from myinvoices.db.models import CostInvoiceRow
 from myinvoices.db.repositories import CostRepository
 from myinvoices.db.tax_repositories import (
     DeductionRuleRepository,
@@ -16,8 +18,12 @@ from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.month import MonthStatus
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import ObligationKind, ZusEntry
+from myinvoices.integrations.ksef.fake import FakeKsefClient
+from myinvoices.services.cost_deduction import CostDeductionService
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
+from myinvoices.services.jpk import JpkService
+from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.month import MonthService
 from myinvoices.services.settings import SettingsService
 from tests.integration.test_services import SELLER, valid_nip
@@ -210,7 +216,30 @@ def test_vat_deduction_can_be_set_per_invoice_per_seller_and_by_default(
     assert (lines["K3"].effective_percent, lines["K3"].source) == (Decimal(0), "invoice")
     service.complete(OCT)
     vat7 = next(o for o in service.book(OCT).revision.obligations if o.kind is ObligationKind.VAT7)
-    assert vat7.amount == pln("4370")  # 4 519,50 - 100 - 50 - 0 = 4 369,50 rounded
+    assert vat7.amount == pln("4370")  # 4 520 (rounded 4 519,50) - 150
+
+
+def test_a_calibrated_month_with_the_real_rule_set_matches_the_expected_vat7(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    """Synthetic look-alike of a month reconciled with the inFakt purchase register.
+
+    Seller rules: leasing 50%, fuel 50%, internet/telephone 100%, sports card 0%, others 100%.
+    Half of an odd-grosz VAT rounds half-up (326,11 / 2 = 163,055 -> 163,06).
+    """
+    october(db_session, world)
+    for seller, percent in (("5000000001", 50), ("5000000002", 50), ("5000000005", 0)):
+        DeductionRuleRepository(db_session).set(seller, Decimal(percent), "")
+    add_cost(db_session, ksef="L1", day="2026-10-04", vat="326.11", seller_nip="5000000001")
+    add_cost(db_session, ksef="I1", day="2026-10-06", vat="16.00", seller_nip="5000000003")
+    add_cost(db_session, ksef="T1", day="2026-10-21", vat="24.00", seller_nip="5000000004")
+    add_cost(db_session, ksef="S1", day="2026-10-08", vat="25.00", seller_nip="5000000005")
+    add_cost(db_session, ksef="B1", day="2026-10-15", vat="60.00", seller_nip="5000000006")
+    service = MonthService(db_session, clock)
+    service.complete(OCT)
+    vat7 = next(o for o in service.book(OCT).revision.obligations if o.kind is ObligationKind.VAT7)
+    # 4 519,50 -> 4 520; 163,06 + 16 + 24 + 0 + 60 = 263,06 -> 263; 4 520 - 263 = 4 257
+    assert vat7.amount == pln("4257")
 
 
 def test_changing_a_deduction_after_booking_asks_for_a_new_revision(
@@ -292,3 +321,94 @@ def test_the_preview_shows_what_booking_would_compute(
     assert overview.preview
     assert overview.obligations == []
     assert service.overview(NOV).preview == []
+
+
+def test_a_seller_rule_can_leave_named_lines_out_of_the_deduction(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    october(db_session, world)
+    xml = (
+        b'<Faktura xmlns="urn:test"><Fa>'
+        b"<FaWiersz><P_7>Telecom services</P_7><P_11>95.00</P_11><P_12>23</P_12></FaWiersz>"
+        b"<FaWiersz><P_7>Non-telecom fee</P_7><P_11>5.00</P_11><P_12>23</P_12></FaWiersz>"
+        b"</Fa></Faktura>"
+    )
+    add_cost(db_session, ksef="T1", day="2026-10-21", vat="23.00", seller_nip="5000000004")
+    row = db_session.scalars(select(CostInvoiceRow)).one()
+    row.xml = xml
+    DeductionRuleRepository(db_session).set("5000000004", Decimal(100), "", "non-telecom")
+    service = MonthService(db_session, clock)
+    line = service.overview(OCT).costs[0]
+    assert line.cost.deductible_vat == pln("21.85")
+    assert CostDeductionService(db_session).effective(line.record) == line.effective_percent
+    service.set_cost_deduction("T1", Decimal(100))  # the invoice's own setting wins
+    assert service.overview(OCT).costs[0].cost.deductible_vat == pln("23.00")
+
+
+def test_an_invoice_belongs_to_the_month_of_the_sale_not_of_the_paper(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    service = InvoicingService(db_session, clock)
+    data = InvoiceInput(
+        world["acme"], date(2027, 1, 2), date(2026, 12, 31), 14, (line("Work", "10", "100.00"),)
+    )
+    issued = service.issue(service.create_draft(data).id).invoice
+    assert str(issued.number).endswith("/01/2027")  # numbered by the issue date
+    assert issued.period == Period(2026, 12)
+    months = MonthService(db_session, clock)
+    assert len(months.overview(Period(2026, 12)).invoices) == 1
+    assert months.overview(Period(2027, 1)).invoices == []
+    assert service.months_with_invoices() == [Period(2027, 1)]
+
+
+def test_a_vat_surplus_moves_to_the_next_month(db_session: Session, world: dict[str, int]) -> None:
+    october, november = Period(2026, 10), Period(2026, 11)
+    issue(db_session, world["acme"], date(2026, 10, 31), [line("Work", "10", "100.00")])  # VAT 230
+    issue(db_session, world["acme"], date(2026, 11, 30), [line("Work", "10", "100.00")])
+    months = MonthService(db_session, clock)
+    cost = CostInvoice(
+        "BIG",
+        "Seller",
+        "1",
+        date(2026, 10, 5),
+        Money(Decimal("2000.00"), Currency.PLN),
+        Money(Decimal("460.00"), Currency.PLN),
+        acquired_on=date(2026, 10, 5),
+    )
+    CostRepository(db_session).add_if_new(cost, b"<x/>", clock())
+    for period in (october, november):
+        months.complete(period)
+    months.book(november)  # booked before October: nothing to carry yet
+    first = months.book(october).revision
+    assert first.obligation(ObligationKind.VAT7).amount.amount == Decimal("-230")
+    assert months.overview(november).status is MonthStatus.NEEDS_REBOOKING
+    second = months.book(november).revision.obligation(ObligationKind.VAT7)
+    assert second.amount.amount == Decimal("0")
+    assert [p.amount.amount for p in second.parts] == [Decimal("230")]
+    sender = KsefSendService(db_session, FakeKsefClient(clock), clock)
+    for record in months.overview(november).invoices:
+        sender.send(record.id)  # the VAT file wants KSeF numbers
+    summary = JpkService(db_session, clock).vat_summary(november)
+    assert summary.fields[39] == 230
+    assert summary.fields[48] == 230
+    assert summary.to_pay == 0
+    jpk = JpkService(db_session, clock)
+    from tests.integration.test_jpk import PROFILE  # it imports from this module
+
+    jpk.save_profile(PROFILE)
+    assert b"P_39>230<" in jpk.v7m(november).content  # building validates against the XSD
+
+
+def test_a_backdated_invoice_stays_in_its_month_whatever_the_sale_date_says(
+    db_session: Session, world: dict[str, int]
+) -> None:
+    """Written on 2 December, dated 30 November, with the sale date left at today."""
+    service = InvoicingService(db_session, clock)
+    data = InvoiceInput(
+        world["acme"], date(2026, 11, 30), date(2026, 12, 2), 14, (line("Work", "10", "100.00"),)
+    )
+    issued = service.issue(service.create_draft(data).id).invoice
+    assert issued.period == Period(2026, 11)
+    months = MonthService(db_session, clock)
+    assert len(months.overview(Period(2026, 11)).invoices) == 1
+    assert months.overview(Period(2026, 12)).invoices == []

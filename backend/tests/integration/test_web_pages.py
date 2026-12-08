@@ -85,7 +85,7 @@ def test_missing_static_file_is_404_without_cache_header(client: TestClient) -> 
 def test_text_assets_are_gzipped_and_fonts_have_the_right_type(client: TestClient) -> None:
     css = client.get("/static/css/base.css", headers={"Accept-Encoding": "gzip"})
     assert css.headers.get("content-encoding") == "gzip"
-    font = client.get("/static/fonts/plus-jakarta-sans-latin-wght-normal.woff2")
+    font = client.get("/static/fonts/inter-latin-wght-normal.woff2")
     assert font.headers["content-type"] == "font/woff2"
     assert gzip.compress(b"x")
 
@@ -141,3 +141,12 @@ def test_invoice_totals_use_a_two_column_grid_so_amounts_align(client: TestClien
     css = (STATIC_ROOT / "css" / "screens.css").read_text(encoding="utf-8")
     assert "grid-template-columns: max-content max-content" in css
     assert ".totals-row { display: contents; }" in css
+
+
+def test_the_settings_page_states_what_ksef_really_does(client: TestClient) -> None:
+    env = client.app.state.templates.env  # type: ignore[attr-defined]
+    assert "Nic nie jest wysyłane do prawdziwego KSeF" in client.get("/settings").text
+    env.globals.update(ksef_env="prod", ksef_sends=True)
+    assert "Wysyłka jest włączona" in client.get("/settings").text
+    env.globals["ksef_sends"] = False
+    assert "Wysyłka jest wyłączona" in client.get("/settings").text

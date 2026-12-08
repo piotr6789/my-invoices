@@ -153,6 +153,9 @@ on the owner's machine (never in the repo). Nothing below contains real names, N
 ## Open technical questions
 - The exact status codes for rejected invoices must be read from the live spec when the send flow is built.
 - Whether the sales invoice date `P_1` should be the last day of the sale month (the owner issues on that day).
+- A `P_1` earlier than the day of sending makes the invoice an offline24 one (art. 106nda ust. 16), to be
+  sent by the next working day; the app does not produce the offline QR code (secondary sources,
+  2026-12-08).
 - Behaviour during KSeF downtime (offline mode is out of scope for now).
 - Token permissions needed: `InvoiceRead` (purchase invoices) and `InvoiceWrite` (sending).
 
@@ -163,3 +166,25 @@ on the owner's machine (never in the repo). Nothing below contains real names, N
 - Secrets only in the local `.env` or `data/`; never logged, never in the repo.
 - Validate every outgoing XML against the official FA(3) XSD and KSeF's technical rules before sending.
 - Contract tests use recorded, anonymized responses; live tests are opt-in and never run in CI.
+
+### Received numbers with a non-matching checksum (tested on real data, confidence: observed)
+
+Nine FA(2) invoices from early 2025, delivered by KSeF itself, carry numbers whose last two hex digits do not equal the CRC-8 described above. Numbers KSeF delivers are trusted by their source: the cost sync checks their shape and date but not the checksum (`KsefNumber.parse(..., verify_checksum=False)`). Typed or user-supplied numbers are still fully verified.
+
+## KSeF certificate login (2026-12-07, `verified` on PROD, read-only)
+- The app logs in with a KSeF authentication certificate (EC P-256) instead of a token: the same XAdES
+  request as on TEST, signed with `ecdsa-sha256` (`integrations/ksef/xades.py`). Tokens stay supported.
+- Configuration, all in the local `.env`: `MYINVOICES_KSEF_ENV=prod`, `MYINVOICES_KSEF_NIP`,
+  `MYINVOICES_KSEF_CERT_FILE` and `MYINVOICES_KSEF_KEY_FILE` (relative to `data/`),
+  `MYINVOICES_KSEF_KEY_PASSWORD`. Sending is refused on PROD whatever the configuration says.
+- Compose no longer sets `MYINVOICES_KSEF_ENV`: its `environment` entry overrode the `.env` file.
+- Switching from `fake` to a real environment: reset the sync high water mark, the fake client moves it.
+
+## Sending to production (enabled by the owner, 2026-12-07)
+- `MYINVOICES_KSEF_ALLOW_SEND=true` with `MYINVOICES_ENV=prod` and `MYINVOICES_KSEF_ENV=prod`.
+- Every invoice needs its own confirmation page and checkbox. Nothing sends automatically, and the
+  owner is the only one who ever triggers a production send.
+- Guards against a double send: one submission at a time, the reference is committed as soon as KSeF
+  has the invoice, and a pending invoice is only polled.
+- Not verified on production by design; the send path was verified on TEST with token login only.
+  The UPO is downloaded after acceptance, kept in the database and offered on the invoice page.

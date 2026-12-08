@@ -12,6 +12,14 @@
   </div>
 </header>
 
+{% if last_run is not none and last_run.status == "ok" and last_run.problems %}
+<section class="card card--warn" role="alert" aria-labelledby="h-unparsed">
+  <h2 id="h-unparsed" class="card-head">Nie udało się sparsować faktur: {{ last_run.problems|length }}</h2>
+  <p class="muted">Faktury pobrane z KSeF, których aplikacja nie potrafiła odczytać. Nie wchodzą do księgowania. Zostaną ponowione przy następnej synchronizacji.</p>
+  <ul>{% for problem in last_run.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
 <section class="card" aria-labelledby="h-costs">
   <div class="card-head">
     <h2 id="h-costs">Faktury kosztowe</h2>

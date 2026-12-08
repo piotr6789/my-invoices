@@ -7,6 +7,7 @@ talks to a real environment unless the injected client does (the default client 
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from datetime import datetime
 
@@ -30,6 +31,7 @@ _BUILD_MESSAGES = {
 
 class KsefSendService:
     def __init__(self, session: Session, client: KsefClient, clock: Callable[[], datetime]) -> None:
+        self.session = session
         self.invoices = InvoiceRepository(session)
         self.client = client
         self.clock = clock
@@ -44,6 +46,10 @@ class KsefSendService:
 
     def send(self, invoice_id: int) -> InvoiceRecord:
         record = self._issued(invoice_id)
+        if record.ksef.state == "imported":
+            raise ServiceError(
+                "To faktura historyczna zaimportowana do aplikacji, nie wysyła się jej do KSeF"
+            )
         if record.ksef.state == "accepted":
             raise ServiceError("Ta faktura jest już przyjęta przez KSeF")
         if record.ksef.state == "pending":
@@ -62,16 +68,25 @@ class KsefSendService:
         try:
             reference = self.client.submit_invoice(xml)
         except KsefError as error:
-            raise ServiceError(f"KSeF niedostępny: {error}") from error
-        self.invoices.set_ksef_state(
+            raise ServiceError(
+                f"KSeF niedostępny: {error}",
+                "Zanim ponowisz, sprawdź w Aplikacji Podatnika KSeF, czy faktura tam nie dotarła.",
+            ) from error
+        pending = self.invoices.set_ksef_state(
             invoice_id, state="pending", reference=reference, sent_at=self.clock(), xml=xml
         )
-        return self.refresh(invoice_id)
+        self.session.commit()  # it has left: remember that whatever happens next
+        try:
+            return self.refresh(invoice_id)
+        except ServiceError:
+            return pending  # the status can be checked again later
 
     def refresh(self, invoice_id: int) -> InvoiceRecord:
         """Poll the submission and store the outcome (accepted with number, or rejected)."""
         record = self._issued(invoice_id)
         reference = record.ksef.reference
+        if record.ksef.state == "imported":
+            return record  # historical invoices have nothing to poll
         if record.ksef.state == "none" or reference is None:
             raise ServiceError("Ta faktura nie została jeszcze wysłana do KSeF")
         if record.ksef.state in ("accepted", "rejected"):
@@ -82,9 +97,12 @@ class KsefSendService:
             raise ServiceError(f"KSeF niedostępny: {error}") from error
         try:
             if status.state is SubmissionState.ACCEPTED:
-                return self.invoices.set_ksef_state(
+                accepted = self.invoices.set_ksef_state(
                     invoice_id, state="accepted", ksef_number=status.ksef_number
                 )
+                with contextlib.suppress(ServiceError):  # it can be downloaded later
+                    self.upo(invoice_id)
+                return accepted
             if status.state is SubmissionState.REJECTED:
                 return self.invoices.set_ksef_state(
                     invoice_id, state="rejected", error=status.reason or "Odrzucona przez KSeF"
@@ -92,6 +110,23 @@ class KsefSendService:
         except RepositoryError as error:  # pragma: no cover - guarded by _issued
             raise ServiceError("Nie znaleziono faktury") from error
         return record
+
+    def upo(self, invoice_id: int) -> bytes:
+        """The receipt of an accepted invoice: the stored one, else fetched and kept."""
+        record = self._issued(invoice_id)
+        stored = self.invoices.ksef_upo(invoice_id)
+        if stored:
+            return stored
+        if record.ksef.state != "accepted" or not record.ksef.reference:
+            raise ServiceError(
+                "UPO jest dostępne dla faktur wysłanych stąd i przyjętych przez KSeF"
+            )
+        try:
+            upo = self.client.get_upo(record.ksef.reference)
+        except KsefError as error:
+            raise ServiceError(f"Nie udało się pobrać UPO z KSeF: {error}") from error
+        self.invoices.set_ksef_upo(invoice_id, upo)
+        return upo
 
     def resend_after_rejection(self, invoice_id: int) -> InvoiceRecord:
         """A rejected invoice may be sent again once the cause was fixed (state back to none)."""

@@ -17,6 +17,7 @@ from lxml import etree
 
 from myinvoices.domain.invoice import Invoice
 from myinvoices.domain.money import Money
+from myinvoices.domain.period import Period
 from myinvoices.domain.vat import VatRate
 
 NS = "http://crd.gov.pl/wzor/2025/06/25/13775/"
@@ -126,9 +127,26 @@ def build_fa3_xml(invoice: Invoice, *, created_at: datetime) -> bytes:
     _text(etree.SubElement(annotations, f"{{{NS}}}NoweSrodkiTransportu"), "P_22N", "1")
     _text(annotations, "P_23", "2")
     _text(etree.SubElement(annotations, f"{{{NS}}}PMarzy"), "P_PMarzyN", "1")
-    _text(fa, "RodzajFaktury", "VAT")
+    correction = invoice.correction
+    _text(fa, "RodzajFaktury", "KOR" if correction else "VAT")
+    if correction:
+        _text(fa, "PrzyczynaKorekty", _clean(correction.reason))
+        # 1: counts at the original invoice's date, 2: at the correction's date
+        issued_in = Period.of(invoice.issue_date)
+        _text(fa, "TypKorekty", "2" if correction.accounting == issued_in else "1")
+        original = etree.SubElement(fa, f"{{{NS}}}DaneFaKorygowanej")
+        _text(original, "DataWystFaKorygowanej", correction.original_issue_date.isoformat())
+        _text(original, "NrFaKorygowanej", correction.original_number)
+        if correction.original_ksef_number:
+            _text(original, "NrKSeF", "1")
+            _text(original, "NrKSeFFaKorygowanej", correction.original_ksef_number)
+        else:
+            _text(original, "NrKSeFN", "1")
 
-    for index, line in enumerate(invoice.lines, start=1):
+    before = correction.before if correction else ()
+    rows = [(i, ln, True) for i, ln in enumerate(before, start=1)]
+    rows += [(i, ln, False) for i, ln in enumerate(invoice.lines, start=1)]
+    for index, line, is_before in rows:
         _, _, rate_value = _rate_fields(line.vat_rate)
         row = etree.SubElement(fa, f"{{{NS}}}FaWiersz")
         _text(row, "NrWierszaFa", str(index))
@@ -139,6 +157,8 @@ def build_fa3_xml(invoice: Invoice, *, created_at: datetime) -> bytes:
         _text(row, "P_9A", _number(line.unit_net.amount))
         _text(row, "P_11", _amount(line.net))
         _text(row, "P_12", rate_value)
+        if is_before:
+            _text(row, "StanPrzed", "1")
 
     payment = etree.SubElement(fa, f"{{{NS}}}Platnosc")
     _text(

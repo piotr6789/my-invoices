@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, and_, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from myinvoices.db.models import (
     ContractorRow,
@@ -21,7 +22,13 @@ from myinvoices.db.models import (
 )
 from myinvoices.domain.contractor import Contractor, Nip
 from myinvoices.domain.cost_invoice import CostInvoice, VatGroup
-from myinvoices.domain.invoice import Invoice, InvoiceLine, InvoiceStatus, VatMethod
+from myinvoices.domain.invoice import (
+    Correction,
+    Invoice,
+    InvoiceLine,
+    InvoiceStatus,
+    VatMethod,
+)
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.numbering import InvoiceNumber
 from myinvoices.domain.period import Period
@@ -43,7 +50,11 @@ class ContractorRecord:
 
 @dataclass(frozen=True, slots=True)
 class KsefState:
-    """Where an issued invoice stands in KSeF: none, pending, accepted or rejected."""
+    """Where an issued invoice stands in KSeF: none, pending, accepted, rejected or imported.
+
+    ``imported`` marks a historical invoice brought in from another system: it counts in the
+    month and the reports but is never sent to KSeF.
+    """
 
     state: str = "none"
     reference: str | None = None
@@ -186,7 +197,9 @@ def _line_from_row(row: InvoiceLineRow) -> InvoiceLine:
 
 def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
     number = (
-        InvoiceNumber(row.number_seq, Period(row.number_year, row.number_month))
+        InvoiceNumber(
+            row.number_seq, Period(row.number_year, row.number_month), row.number_kind == "KOR"
+        )
         if row.number_seq is not None and row.number_year and row.number_month
         else None
     )
@@ -209,12 +222,13 @@ def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
         row.issue_date,
         row.sale_date,
         row.payment_term_days,
-        tuple(_line_from_row(line) for line in row.lines),
+        tuple(_line_from_row(line) for line in row.lines if not line.before),
         number=number,
         status=InvoiceStatus(row.status),
         ksef_number=row.ksef_number,
         vat_method=VatMethod(row.vat_method),
         seller=seller,
+        correction=_correction_from_row(row),
     )
     ksef = KsefState(
         row.ksef_state,
@@ -224,6 +238,38 @@ def _invoice_from_row(row: InvoiceRow) -> InvoiceRecord:
         row.ksef_xml is not None,
     )
     return InvoiceRecord(row.id, row.contractor_id, invoice, row.created_at, row.issued_at, ksef)
+
+
+def _correction_from_row(row: InvoiceRow) -> Correction | None:
+    original = row.corrects
+    if original is None or not row.correction_year or not row.correction_month:
+        return None
+    number = InvoiceNumber(
+        original.number_seq or 1,
+        Period(original.number_year or 1, original.number_month or 1),
+    )
+    return Correction(
+        str(number),
+        original.issue_date,
+        original.ksef_number,
+        row.correction_reason or "",
+        tuple(_line_from_row(line) for line in row.lines if line.before),
+        Period(row.correction_year, row.correction_month),
+    )
+
+
+def _line_row(position: int, ln: InvoiceLine, *, before: bool) -> InvoiceLineRow:
+    return InvoiceLineRow(
+        position=position,
+        name=ln.name,
+        quantity=ln.quantity,
+        unit=ln.unit,
+        unit_net=ln.unit_net.amount,
+        vat_label=ln.vat_rate.label,
+        vat_percent=ln.vat_rate.percent,
+        income_tax_rate=ln.income_tax_rate,
+        before=before,
+    )
 
 
 def _apply(row: InvoiceRow, invoice: Invoice) -> None:
@@ -236,6 +282,11 @@ def _apply(row: InvoiceRow, invoice: Invoice) -> None:
     row.number_seq = invoice.number.sequence if invoice.number else None
     row.number_month = invoice.number.period.month if invoice.number else None
     row.number_year = invoice.number.period.year if invoice.number else None
+    row.number_kind = "KOR" if invoice.number and invoice.number.correction else ""
+    correction = invoice.correction
+    row.correction_reason = correction.reason if correction else None
+    row.correction_year = correction.accounting.year if correction else None
+    row.correction_month = correction.accounting.month if correction else None
     row.buyer_name = invoice.contractor.name
     row.buyer_nip = invoice.contractor.nip.digits
     row.buyer_address = invoice.contractor.address
@@ -247,19 +298,9 @@ def _apply(row: InvoiceRow, invoice: Invoice) -> None:
     row.seller_bank_name = seller.bank_name if seller else None
     row.seller_swift = seller.swift if seller else None
     row.seller_bank_account = seller.bank_account if seller else None
-    row.lines = [
-        InvoiceLineRow(
-            position=i,
-            name=ln.name,
-            quantity=ln.quantity,
-            unit=ln.unit,
-            unit_net=ln.unit_net.amount,
-            vat_label=ln.vat_rate.label,
-            vat_percent=ln.vat_rate.percent,
-            income_tax_rate=ln.income_tax_rate,
-        )
-        for i, ln in enumerate(invoice.lines)
-    ]
+    before = correction.before if correction else ()
+    row.lines = [_line_row(i, ln, before=False) for i, ln in enumerate(invoice.lines)]
+    row.lines += [_line_row(i, ln, before=True) for i, ln in enumerate(before)]
 
 
 class InvoiceRepository:
@@ -274,6 +315,27 @@ class InvoiceRepository:
         self.session.add(row)
         self.session.flush()
         return _invoice_from_row(row)
+
+    def add_correction_draft(
+        self, original_id: int, contractor_id: int, invoice: Invoice, now: datetime
+    ) -> InvoiceRecord:
+        original = self.session.get(InvoiceRow, original_id)
+        if original is None:
+            raise RepositoryError(f"no invoice {original_id}")
+        row = InvoiceRow(contractor_id=contractor_id, created_at=now, corrects=original)
+        _apply(row, invoice)
+        self.session.add(row)
+        self.session.flush()
+        return _invoice_from_row(row)
+
+    def corrections_of(self, original_id: int) -> list[InvoiceRecord]:
+        """Corrections of an invoice, oldest first."""
+        query = select(InvoiceRow).where(InvoiceRow.corrects_id == original_id)
+        return [_invoice_from_row(r) for r in self.session.scalars(query.order_by(InvoiceRow.id))]
+
+    def original_id(self, invoice_id: int) -> int | None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        return None if row is None else row.corrects_id
 
     def get(self, invoice_id: int) -> InvoiceRecord | None:
         row = self.session.get(InvoiceRow, invoice_id)
@@ -301,6 +363,25 @@ class InvoiceRepository:
             raise RepositoryError("the invoice passed to mark_issued must be issued")
         _apply(row, invoice)
         row.issued_at = now
+        row.ksef_state = "none"  # a reopened draft may carry the "renumber" mark
+        self.session.flush()
+        return _invoice_from_row(row)
+
+    def reopen(self, invoice_id: int, *, renumber: bool) -> InvoiceRecord:
+        """Turn an invoice KSeF does not have (never sent, or refused) back into a draft. It keeps
+        its number, which stays reserved; ``renumber`` makes the next issue take a following one."""
+        row = self.session.get(InvoiceRow, invoice_id)
+        if row is None:
+            raise RepositoryError(f"no invoice {invoice_id}")
+        if row.status != InvoiceStatus.ISSUED.value or row.ksef_state not in ("none", "rejected"):
+            raise RepositoryError("an invoice that KSeF may have is immutable")
+        row.status = InvoiceStatus.DRAFT.value
+        row.issued_at = None
+        row.ksef_state = "renumber" if renumber else "none"
+        row.ksef_reference = None
+        row.ksef_error = None
+        row.ksef_sent_at = None
+        row.ksef_xml = None
         self.session.flush()
         return _invoice_from_row(row)
 
@@ -328,12 +409,38 @@ class InvoiceRepository:
         query = query.order_by(
             InvoiceRow.issue_date.desc(), InvoiceRow.number_seq.desc(), InvoiceRow.id.desc()
         )
+        return self._records(query)
+
+    def accounted_in(self, period: Period) -> list[InvoiceRecord]:
+        """Invoices of one accounting month (drafts included), newest first."""
+        query = (
+            select(InvoiceRow)
+            .where(
+                or_(
+                    InvoiceRow.sale_date.between(period.first_day, period.last_day),
+                    InvoiceRow.issue_date.between(period.first_day, period.last_day),
+                    and_(
+                        InvoiceRow.correction_year == period.year,
+                        InvoiceRow.correction_month == period.month,
+                    ),
+                )
+            )
+            .order_by(
+                InvoiceRow.issue_date.desc(), InvoiceRow.number_seq.desc(), InvoiceRow.id.desc()
+            )
+        )
+        return [r for r in self._records(query) if r.invoice.period == period]
+
+    def _records(self, query: Select[InvoiceRow]) -> list[InvoiceRecord]:
+        query = query.options(selectinload(InvoiceRow.lines), selectinload(InvoiceRow.corrects))
         return [_invoice_from_row(r) for r in self.session.scalars(query)]
 
     def issued_numbers(self) -> list[InvoiceNumber]:
         rows = self.session.scalars(select(InvoiceRow).where(InvoiceRow.number_seq.is_not(None)))
         return [
-            InvoiceNumber(r.number_seq, Period(r.number_year, r.number_month))
+            InvoiceNumber(
+                r.number_seq, Period(r.number_year, r.number_month), r.number_kind == "KOR"
+            )
             for r in rows
             if r.number_seq and r.number_year and r.number_month
         ]
@@ -372,11 +479,22 @@ class InvoiceRepository:
         row = self.session.get(InvoiceRow, invoice_id)
         return None if row is None else row.ksef_xml
 
+    def ksef_upo(self, invoice_id: int) -> bytes | None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        return None if row is None else row.ksef_upo
+
+    def set_ksef_upo(self, invoice_id: int, upo: bytes) -> None:
+        row = self.session.get(InvoiceRow, invoice_id)
+        if row is None:
+            raise RepositoryError(f"no invoice {invoice_id}")
+        row.ksef_upo = upo
+        self.session.flush()
+
     def latest_for_contractor(self, contractor_id: int) -> InvoiceRecord | None:
         """The most recent invoice of a contractor: the source for "copy last month"."""
         row = self.session.scalar(
             select(InvoiceRow)
-            .where(InvoiceRow.contractor_id == contractor_id)
+            .where(InvoiceRow.contractor_id == contractor_id, InvoiceRow.corrects_id.is_(None))
             .order_by(InvoiceRow.issue_date.desc(), InvoiceRow.id.desc())
             .limit(1)
         )
@@ -394,6 +512,14 @@ class CostRecord:
     first_seen_at: datetime
     included_in_revision: int | None
     deduction_override: Decimal | None = None
+
+    @property
+    def cash_method(self) -> bool:
+        """The seller settles VAT on payment (FA ``P_16`` = 1, "metoda kasowa")."""
+        return _CASH_METHOD.search(self.xml) is not None
+
+
+_CASH_METHOD = re.compile(rb"<(?:[\w.-]+:)?P_16>\s*1\s*</")
 
 
 def _cost_from_row(row: CostInvoiceRow) -> CostRecord:
@@ -482,6 +608,12 @@ class CostRepository:
             select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == ksef_number)
         )
         return None if row is None else _cost_from_row(row)
+
+    def xml(self, ksef_number: str) -> bytes | None:
+        """The original document as KSeF delivered it."""
+        return self.session.scalar(
+            select(CostInvoiceRow.xml).where(CostInvoiceRow.ksef_number == ksef_number)
+        )
 
     def set_deduction(self, ksef_number: str, percent: Decimal | None) -> bool:
         """Set (or with None clear) the VAT deduction override of one invoice; False if unknown."""

@@ -2,22 +2,22 @@
 {% from "components/charts.html" import donut_chart, bar_chart %}
 <div class="screen">
   <div class="kpis">
-    {{ kpi("Przychód netto", view.revenue|money, delta=view.revenue_delta, note="w wybranym okresie") }}
-    {{ kpi("Koszty netto", view.costs|money, note="faktury z KSeF") }}
+    {{ kpi("Przychód netto", view.totals.revenue|money, delta=view.revenue_delta, note="w wybranym okresie", compared=compared) }}
+    {{ kpi("Koszty netto", view.totals.costs_net|money, note="faktury z KSeF") }}
     {{ kpi("Podatki i ZUS", view.taxes|money, note="VAT-7, ryczałt, ZUS") }}
-    {{ kpi("Na rękę", view.profit|money, note="po podatkach i kosztach") }}
+    {{ kpi("Na rękę", view.totals.profit|money, note="po podatkach i kosztach") }}
   </div>
 
   <div class="split">
     <section class="card" aria-labelledby="h-revenue">
       <div class="card-head"><h2 id="h-revenue">Przychód w miesiącach</h2>{{ label_pill("netto") }}</div>
-      {{ bar_chart(bars, bar_labels, 480, 240, "Przychód netto w poszczególnych miesiącach", current=bars|length - 1) }}
+      {{ bar_chart(bars, bar_labels, 480, 240, "Przychód netto w poszczególnych miesiącach", current=current_bar) }}
     </section>
     <section class="card" aria-labelledby="h-split">
       <div class="card-head"><h2 id="h-split">Z wpłat klientów</h2></div>
       {% call donut_chart(donut_geo, donut_labels, "Podział wpłat: na rękę, ryczałt, ZUS, VAT, koszty") %}
         <span class="stat-label">Na rękę</span>
-        <strong class="stat-value stat-value--md num">{{ view.profit|money }}</strong>
+        <strong class="stat-value stat-value--md num">{{ view.totals.profit|money }}</strong>
       {% endcall %}
     </section>
   </div>
@@ -29,6 +29,6 @@
 
   <section class="card" aria-labelledby="h-recent">
     <div class="card-head"><h2 id="h-recent">Ostatnie faktury</h2><a href="/invoices">Wszystkie</a></div>
-    {% set items = view.recent %}{% include "partials/sample_invoices_table.html" %}
+    {% set items = view.recent %}{% include "partials/invoices_table.html" %}
   </section>
 </div>

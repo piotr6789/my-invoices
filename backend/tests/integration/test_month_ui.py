@@ -5,12 +5,17 @@ from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
+from myinvoices.db.models import CostInvoiceRow
 from myinvoices.db.repositories import CostRepository
 from myinvoices.db.tax_repositories import PayeeAccountRepository
 from myinvoices.domain.cost_invoice import CostInvoice
 from myinvoices.domain.money import Currency, Money
+from myinvoices.domain.period import Period
 from myinvoices.domain.tax import ObligationKind
+from myinvoices.services.month import MonthService
+from myinvoices.web.formatting import format_money
 from tests.integration.test_invoicing_ui import (
     add_contractor,
     invoice_form,
@@ -174,6 +179,24 @@ def test_payment_markers_and_account_copy_button(client: TestClient) -> None:
     assert "Cofnij opłacenie" not in undone.text
 
 
+def test_the_sum_of_all_transfers_is_shown_and_shrinks_with_payments(client: TestClient) -> None:
+    issue_november(client)
+    client.post("/partials/month/complete", data=PERIOD)
+    booked = client.post("/partials/month/book", data=PERIOD).text
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        service = MonthService(session, client.app.state.clock)  # type: ignore[attr-defined]
+        overview = service.overview(Period(2026, 11))
+    amounts = {v.obligation.kind: v.obligation.amount.amount for v in overview.obligations}
+    assert overview.total_due.amount == sum(a for a in amounts.values() if a > 0)
+    assert "Razem do przelania" in booked
+    assert format_money(overview.total_due) in booked
+    assert "0 z 3" in booked
+    paid = client.post("/partials/month/paid", data=PERIOD | {"kind": "zus", "value": "true"}).text
+    assert "1 z 3" in paid
+    left = overview.total_due.amount - amounts[ObligationKind.ZUS]
+    assert format_money(left, Currency.PLN) in paid
+
+
 def test_deadline_strip_lists_unpaid_obligations_of_booked_months(client: TestClient) -> None:
     assert "Brak zaksięgowanych zobowiązań" in client.get("/partials/deadlines").text
     issue_november(client)
@@ -185,3 +208,32 @@ def test_deadline_strip_lists_unpaid_obligations_of_booked_months(client: TestCl
     assert 'href="/month?period=2026-11"' in html
     client.post("/partials/month/paid", data=PERIOD | {"kind": "zus", "value": "true"})
     assert client.get("/partials/deadlines").text.count('class="card deadline"') == 2
+
+
+def test_a_vat_surplus_is_warned_about_not_silently_zeroed(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client, ksef="BIG", vat="100000.00")  # input VAT far above the invoice's output VAT
+    html = client.get("/partials/month?period=2026-11").text
+    assert "Nadwyżka VAT naliczonego nad należnym" in html
+    assert "przeniesie ją na następny miesiąc" in html
+
+
+def test_no_surplus_warning_in_a_normal_month(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client)
+    assert "Nadwyżka VAT" not in client.get("/partials/month?period=2026-11").text
+
+
+def test_a_cash_method_cost_is_flagged_but_counted_as_before(client: TestClient) -> None:
+    issue_november(client)
+    add_cost(client)
+    assert "metoda kasowa" not in client.get("/partials/month?period=2026-11").text
+    add_cost(client, ksef="CASH")
+    with client.app.state.session_factory() as session:  # type: ignore[attr-defined]
+        row = session.scalar(select(CostInvoiceRow).where(CostInvoiceRow.ksef_number == "CASH"))
+        row.xml = b"<Faktura><Fa><Adnotacje><P_16>1</P_16></Adnotacje></Fa></Faktura>"
+        session.commit()
+    month = client.get("/partials/month?period=2026-11").text
+    assert "metoda kasowa" in month
+    assert "najwcześniej w miesiącu" in month
+    assert "metoda kasowa" in client.get("/costs").text

@@ -11,11 +11,12 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from myinvoices.domain.health_bracket import RULES_BY_YEAR, ThresholdStatus, assess
 from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.month import MonthStatus
 from myinvoices.domain.period import Period
@@ -138,14 +139,14 @@ class ReportService:
         for period in periods:
             for record in self.months.overview(period).invoices:
                 invoice = record.invoice
-                hourly = [line for line in invoice.lines if line.unit.lower().startswith("godz")]
-                grouped[invoice.contractor.name].append(
-                    (
-                        invoice.totals.net,
-                        sum((line.quantity for line in hourly), Decimal(0)),
-                        _sum([line.net for line in hourly]),
-                    )
-                )
+                hours, hourly_net = Decimal(0), ZERO
+                before = invoice.correction.before if invoice.correction else ()
+                for sign, lines in ((1, invoice.lines), (-1, before)):
+                    for line in lines:
+                        if line.unit.lower().startswith("godz"):
+                            hours += sign * line.quantity
+                            hourly_net += line.net if sign > 0 else -line.net
+                grouped[invoice.contractor.name].append((invoice.totals.net, hours, hourly_net))
         result = []
         for name, rows in grouped.items():
             hours = sum((h for _, h, _ in rows), Decimal(0))
@@ -173,6 +174,14 @@ class ReportService:
             previous=previous,
             contractors=self.contractors([m.period for m in months if m.has_data]),
         )
+
+    def threshold(self, report: YearReport, today: date) -> ThresholdStatus | None:
+        """Revenue against the health contribution brackets (None for years without rules)."""
+        rules = RULES_BY_YEAR.get(report.year)
+        if rules is None or report.year > today.year:
+            return None
+        through = Period.of(today) if report.year == today.year else Period(report.year, 12)
+        return assess(rules, {m.period.month: m.revenue for m in report.months}, through)
 
     def years_with_data(self) -> list[int]:
         return sorted({p.year for p in self.months.periods()}, reverse=True)

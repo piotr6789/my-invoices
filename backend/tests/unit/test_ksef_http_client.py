@@ -284,7 +284,10 @@ def test_the_send_path_works_against_the_mock_when_explicitly_enabled() -> None:
     accepted = client.get_submission_status(reference)
     assert accepted.state is SubmissionState.ACCEPTED
     assert accepted.ksef_number == "N" * 35
+    assert client.get_upo(reference) == b"<Potwierdzenie/>"
     mock.invoice_status_code = 440
+    with pytest.raises(KsefError, match="no UPO"):
+        client.get_upo(reference)
     assert client.get_submission_status(reference).state is SubmissionState.REJECTED
     mock.invoice_status_code = 150
     assert client.get_submission_status(reference).state is SubmissionState.PENDING
@@ -304,13 +307,18 @@ def test_real_environments_need_a_token_and_a_nip() -> None:
         build_ksef_client("sandbox", lambda: NOW, token=TOKEN, nip=NIP)
 
 
-def test_sending_can_only_be_enabled_on_the_test_environment() -> None:
-    client = build_ksef_client("test", lambda: NOW, token=TOKEN, nip=NIP, allow_send=True)
-    assert isinstance(client, HttpKsefClient)
-    assert client._allow_send is True
-    for environment in ("prod", "demo"):
-        with pytest.raises(KsefEnvironmentNotEnabledError, match="only allowed on the TEST"):
-            build_ksef_client(environment, lambda: NOW, token=TOKEN, nip=NIP, allow_send=True)
+def test_production_sending_needs_the_production_app() -> None:
+    for environment, app_env in (("test", "dev"), ("prod", "prod")):
+        client = build_ksef_client(
+            environment, lambda: NOW, token=TOKEN, nip=NIP, allow_send=True, app_env=app_env
+        )
+        assert isinstance(client, HttpKsefClient)
+        assert client._allow_send is True
+    for environment, app_env in (("prod", "dev"), ("demo", "prod"), ("demo", "demo")):
+        with pytest.raises(KsefEnvironmentNotEnabledError, match="not allowed"):
+            build_ksef_client(
+                environment, lambda: NOW, token=TOKEN, nip=NIP, allow_send=True, app_env=app_env
+            )
 
 
 def test_the_factory_does_not_enable_sending_by_default() -> None:

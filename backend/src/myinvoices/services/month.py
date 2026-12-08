@@ -48,6 +48,7 @@ from myinvoices.domain.month import (
 )
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import LumpSumTaxEngine, Obligation, ObligationKind, TaxRules
+from myinvoices.services.cost_deduction import without_excluded_lines
 from myinvoices.services.errors import ServiceError
 
 
@@ -92,6 +93,15 @@ class MonthOverview:
     history: list[BookingRevision]
     reference: dict[ObligationKind, Decimal] = field(default_factory=dict)
 
+    @property
+    def total_due(self) -> Money:
+        """All booked obligations together; a VAT surplus is not netted against the others."""
+        return _total(self.obligations)
+
+    @property
+    def left_to_pay(self) -> Money:
+        return _total([v for v in self.obligations if v.paid_at is None])
+
     def comparison(self) -> list[tuple[ObligationKind, Decimal, Decimal, Decimal]]:
         """(kind, ours, inFakt, difference) for every obligation with a reference amount."""
         shown = self.obligations or self.preview
@@ -105,6 +115,14 @@ class MonthOverview:
             for v in shown
             if v.obligation.kind in self.reference
         ]
+
+
+def _total(views: list[ObligationView]) -> Money:
+    total = Money.zero(Currency.PLN)
+    for view in views:
+        if view.obligation.amount.amount > 0:
+            total += view.obligation.amount
+    return total
 
 
 class MonthService:
@@ -134,13 +152,24 @@ class MonthService:
             verified=False,
         )
 
-    def engine(self) -> LumpSumTaxEngine:
-        return LumpSumTaxEngine(self.rules(), self.accounts.all())
+    def vat_carried(self, period: Period) -> Money:
+        """Input VAT surplus the previous month's latest booking passes on to ``period``."""
+        history = self.bookings.history(period.previous)
+        if history:
+            balance = history[-1].obligation(ObligationKind.VAT7).amount
+            if balance.amount < 0:
+                return balance * -1
+        return Money.zero(Currency.PLN)
+
+    def engine(self, period: Period) -> LumpSumTaxEngine:
+        rules = replace(self.rules(), vat_carried_forward=self.vat_carried(period))
+        return LumpSumTaxEngine(rules, self.accounts.all())
 
     # -- inputs --------------------------------------------------------------------------------
     def _cost_lines(self, period: Period) -> list[CostLine]:
         _, default = self.settings.get()
         by_seller = self.deductions.all()
+        excluded = self.deductions.excluded_lines()
         lines: list[CostLine] = []
         for record in sorted(
             self.costs.for_period(period), key=lambda r: r.cost.acquired_on or period.first_day
@@ -151,13 +180,16 @@ class MonthService:
                 percent, source = by_seller[record.cost.seller_nip], "seller"
             else:
                 percent, source = default, "default"
+            if source != "invoice":
+                fragment = excluded.get(record.cost.seller_nip, "")
+                percent = without_excluded_lines(record, percent, fragment)
             lines.append(
                 CostLine(record, percent, source, replace(record.cost, deduction_percent=percent))
             )
         return lines
 
     def _in_period(self, period: Period) -> tuple[list[InvoiceRecord], list[InvoiceRecord]]:
-        everything = [r for r in self.invoices.search() if r.invoice.period == period]
+        everything = self.invoices.accounted_in(period)
         issued = [r for r in everything if r.invoice.is_issued]
         drafts = [r for r in everything if not r.invoice.is_issued]
         return issued, drafts
@@ -179,6 +211,7 @@ class MonthService:
             history=history,
             invoices=self._domain(issued),
             costs=[c.cost for c in costs],
+            carried=self.vat_carried(period),
         )
 
     # -- reading -------------------------------------------------------------------------------
@@ -198,7 +231,9 @@ class MonthService:
         preview: list[ObligationView] = []
         changes: tuple[ObligationChange, ...] = ()
         if issued:
-            computed = self.engine().compute(period, self._domain(issued), [c.cost for c in costs])
+            computed = self.engine(period).compute(
+                period, self._domain(issued), [c.cost for c in costs]
+            )
             preview = view(computed)
             if revision is not None and status is MonthStatus.NEEDS_REBOOKING:
                 fresh = BookingRevision(
@@ -266,9 +301,10 @@ class MonthService:
                 period,
                 self._domain(issued),
                 [c.cost for c in costs],
-                self.engine(),
+                self.engine(period),
                 history,
                 self.clock(),
+                self.vat_carried(period),
             )
         except (MonthError, BookingError) as error:
             raise ServiceError(_translate(str(error))) from error
@@ -298,7 +334,11 @@ class MonthService:
         issued, _ = self._in_period(period)
         costs = self._cost_lines(period)
         return needs_rebooking(
-            period, self.bookings.history(period), self._domain(issued), [c.cost for c in costs]
+            period,
+            self.bookings.history(period),
+            self._domain(issued),
+            [c.cost for c in costs],
+            self.vat_carried(period),
         )
 
 

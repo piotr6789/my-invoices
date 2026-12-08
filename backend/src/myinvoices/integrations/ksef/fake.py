@@ -21,7 +21,7 @@ from myinvoices.integrations.ksef.client import (
     SubmissionState,
     SubmissionStatus,
 )
-from myinvoices.integrations.ksef.fa3_parser import NS
+from myinvoices.integrations.ksef.fa3_parser import NAMESPACES
 from myinvoices.integrations.ksef.ksef_number import crc8
 from myinvoices.integrations.ksef.xsd import secure_parser, validate_fa3
 
@@ -41,7 +41,7 @@ def _identify(xml: bytes) -> tuple[str, str, str]:
     root = etree.fromstring(xml, parser=secure_parser())
 
     def text(path: str) -> str:
-        node = root.find("/".join(f"{NS}{part}" for part in path.split("/")))
+        node = root.find("/".join(f"{NAMESPACES[0]}{part}" for part in path.split("/")))
         return (node.text or "").strip() if node is not None else ""
 
     return (
@@ -116,6 +116,13 @@ class FakeKsefClient:
             acquired_at=submission.acquired_at,
             upo=b"<UPO source='fake'/>",
         )
+
+    def get_upo(self, reference: str) -> bytes:
+        self._check_available()
+        submission = self._submissions.get(reference)
+        if submission is None or submission.state is SubmissionState.REJECTED:
+            raise KsefError("no UPO for this reference")
+        return b"<UPO source='fake'/>"
 
     # -- receiving -----------------------------------------------------------------------------
     def deliver(self, xml: bytes, acquired_at: datetime | None = None) -> str:

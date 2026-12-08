@@ -23,6 +23,7 @@
 {% if state == "accepted" %}<span class="pill pill--gain pill--dot">Przyjęta przez KSeF</span>
 {%- elif state == "pending" %}<span class="pill pill--warn pill--dot pill--pulse">KSeF: przetwarzanie</span>
 {%- elif state == "rejected" %}<span class="pill pill--loss pill--dot">Odrzucona przez KSeF</span>
+{%- elif state == "imported" %}<span class="pill pill--flat" title="Faktura sprzed integracji z aplikacją, nie jest wysyłana do KSeF">Zaimportowana</span>
 {%- else %}<span class="pill pill--flat">Nie wysłano do KSeF</span>{% endif %}
 {%- endmacro %}
 
@@ -47,8 +48,8 @@
 </div>
 {%- endmacro %}
 
-{% macro progress(percent, tone=1) -%}
-<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round|int }}">
+{% macro progress(percent, tone=1, label="Postęp") -%}
+<div class="progress" role="progressbar" aria-label="{{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent|round|int }}">
   <span style="--value: {{ percent }}%; --tone: var(--s{{ tone }})"></span>
 </div>
 {%- endmacro %}
@@ -62,11 +63,11 @@
 </div>
 {%- endmacro %}
 
-{% macro kpi(label, value, delta=none, note=none) -%}
+{% macro kpi(label, value, delta=none, note=none, compared=none) -%}
 <div class="card stat">
   <span class="stat-label">{{ label }}</span>
   <span class="stat-value stat-value--md num">{{ value }}</span>
-  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}</div>{% elif note %}<span class="muted">{{ note }}</span>{% endif %}
+  {% if delta is not none %}<div class="stat-delta">{{ pill(delta) }}{% if compared %} <span class="muted">{{ compared }}</span>{% endif %}</div>{% elif note %}<span class="muted">{{ note }}</span>{% endif %}
 </div>
 {%- endmacro %}
 

@@ -3,11 +3,21 @@
 {% block content %}
 <header class="page-header">
   <div>
+    {% if record and record.invoice.correction %}
+    <h1>Korekta faktury {{ record.invoice.correction.original_number }}</h1>
+    <p>Popraw pozycje tak, jak powinny wyglądać. Przyczyna: {{ record.invoice.correction.reason }}</p>
+    {% else %}
     <h1>{{ "Edycja faktury" if record else "Nowa faktura" }}</h1>
     <p>Dane nabywcy są zapamiętane, zmieniasz tylko godziny i pozycje</p>
+    {% endif %}
   </div>
   {{ status_pill("draft") }}
 </header>
+
+{% if record and record.invoice.number %}
+<div class="notice notice--info">Poprawiasz wystawioną wcześniej fakturę {{ record.invoice.number }}.
+  {% if record.ksef.state == "renumber" %}Przy wystawieniu dostanie następny wolny numer.{% else %}Zachowa ten numer, jeśli data wystawienia zostanie w tym samym miesiącu.{% endif %}</div>
+{% endif %}
 
 {% if errors %}
 <div class="notice" role="alert"><ul class="plain-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
@@ -40,9 +50,9 @@
     <h2 id="h-head" class="card-head">Dane faktury</h2>
     <div class="form-grid">
       <div class="field"><label for="buyer">Nabywca</label><input id="buyer" class="input" value="{{ contractor.contractor.name if contractor else '' }}" readonly></div>
-      <div class="field"><label for="issue_date">Data wystawienia</label><input id="issue_date" class="input" name="issue_date" type="date" value="{{ form.issue_date }}" required></div>
-      <div class="field"><label for="sale_date">Data sprzedaży</label><input id="sale_date" class="input" name="sale_date" type="date" value="{{ form.sale_date }}" required></div>
-      <div class="field"><label for="term">Termin płatności (dni)</label><input id="term" class="input input--num" name="term" value="{{ form.term }}" inputmode="numeric"></div>
+      <div class="field"><label for="issue_date">Data wystawienia</label><input id="issue_date" class="input" name="issue_date" type="text" data-picker="date" value="{{ form.issue_date }}" required></div>
+      <div class="field"><label for="sale_date">Data sprzedaży</label><input id="sale_date" class="input" name="sale_date" type="text" data-picker="date" value="{{ form.sale_date }}" required></div>
+      <div class="field"><label for="term">Termin płatności (dni)</label><input id="term" class="input" name="term" value="{{ form.term }}" inputmode="numeric"></div>
     </div>
   </section>
 

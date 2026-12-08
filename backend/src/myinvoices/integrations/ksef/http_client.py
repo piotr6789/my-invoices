@@ -15,6 +15,7 @@ Flow (docs/04-ksef.md): ``/auth/challenge`` -> RSA-OAEP encrypted ``token|timest
 from __future__ import annotations
 
 import base64
+import contextlib
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -36,6 +37,7 @@ from myinvoices.integrations.ksef.crypto import (
     public_key_from_certificate,
     sha256_base64,
 )
+from myinvoices.integrations.ksef.xades import KsefCertificate
 
 BASE_URLS = {
     "test": "https://api-test.ksef.mf.gov.pl/v2",
@@ -83,8 +85,9 @@ class HttpKsefClient:
         self,
         environment: str,
         nip: str,
-        token: str,
+        token: str | None = None,
         *,
+        certificate: KsefCertificate | None = None,
         http: httpx.Client | None = None,
         clock: Callable[[], datetime] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -93,7 +96,10 @@ class HttpKsefClient:
     ) -> None:
         if environment not in BASE_URLS:
             raise ValueError(f"unknown KSeF environment {environment!r}")
+        if not token and certificate is None:
+            raise ValueError("a KSeF token or certificate is required")
         self.environment = environment
+        self._certificate = certificate
         self._nip = nip
         self._token = token
         self._http = http or httpx.Client(base_url=BASE_URLS[environment], timeout=30.0)
@@ -111,9 +117,16 @@ class HttpKsefClient:
 
     # -- plumbing ------------------------------------------------------------------------------
     def _request(
-        self, method: str, path: str, *, bearer: str | None = None, **kwargs: Any
+        self,
+        method: str,
+        path: str,
+        *,
+        bearer: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
     ) -> httpx.Response:
         headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+        headers |= extra_headers or {}
         for attempt in range(RATE_LIMIT_RETRIES + 1):
             wait = self._min_interval - (time.monotonic() - self._last_call)
             if wait > 0:
@@ -160,12 +173,25 @@ class HttpKsefClient:
         return self._keys[usage]
 
     # -- authentication ------------------------------------------------------------------------
-    def _authenticate(self) -> None:
+    def _start_authentication(self) -> dict[str, Any]:
+        """Prove who we are: with the certificate when there is one, otherwise with the token."""
         challenge = self._json(self._request("POST", "/auth/challenge"), "auth challenge")
+        if self._certificate is not None:
+            signed = self._certificate.sign_auth_request(challenge["challenge"], self._nip)
+            return self._json(
+                self._request(
+                    "POST",
+                    "/auth/xades-signature",
+                    content=signed,
+                    extra_headers={"Content-Type": "application/xml"},
+                ),
+                "authentication",
+            )
+        assert self._token is not None  # noqa: S101 - guaranteed by __init__
         encrypted = encrypt_ksef_token(
             self._token, int(challenge["timestampMs"]), self._public_key("KsefTokenEncryption")
         )
-        started = self._json(
+        return self._json(
             self._request(
                 "POST",
                 "/auth/ksef-token",
@@ -177,6 +203,9 @@ class HttpKsefClient:
             ),
             "authentication",
         )
+
+    def _authenticate(self) -> None:
+        started = self._start_authentication()
         auth_token = started["authenticationToken"]["token"]
         reference = started["referenceNumber"]
         for _ in range(AUTH_POLL_ATTEMPTS):
@@ -279,7 +308,7 @@ class HttpKsefClient:
             raise KsefError(f"downloading invoice failed: {_describe(response)}")
         return response.content
 
-    # -- sending (disabled unless explicitly enabled; mocked tests only) -----------------------
+    # -- sending (disabled unless explicitly enabled) ---------------------------------------
     def submit_invoice(self, xml: bytes) -> str:
         if not self._allow_send:
             raise KsefSendingDisabledError("sending invoices to KSeF is disabled")
@@ -314,10 +343,12 @@ class HttpKsefClient:
             ),
             "sending the invoice",
         )
-        close = self._authorized("POST", f"/sessions/online/{session_ref}/close")
-        if close.status_code >= 400:
-            raise KsefError(f"closing the session failed: {_describe(close)}")
-        return f"{session_ref}/{sent['referenceNumber']}"
+        reference = f"{session_ref}/{sent['referenceNumber']}"
+        # The invoice is already with KSeF: a failed close must not lose its reference (an
+        # unclosed session expires by itself).
+        with contextlib.suppress(KsefError):
+            self._authorized("POST", f"/sessions/online/{session_ref}/close")
+        return reference
 
     def get_submission_status(self, reference: str) -> SubmissionStatus:
         session_ref, _, invoice_ref = reference.partition("/")
@@ -339,3 +370,10 @@ class HttpKsefClient:
                 SubmissionState.REJECTED, reason=str(status.get("description", ""))[:300]
             )
         return SubmissionStatus(SubmissionState.PENDING)
+
+    def get_upo(self, reference: str) -> bytes:
+        session_ref, _, invoice_ref = reference.partition("/")
+        response = self._authorized("GET", f"/sessions/{session_ref}/invoices/{invoice_ref}/upo")
+        if response.status_code != 200 or not response.content:
+            raise KsefError(f"no UPO yet (HTTP {response.status_code})")
+        return response.content

@@ -10,9 +10,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from myinvoices.db.models import (
+    AnnualContributionRow,
     BookingRevisionRow,
     ContributionPaymentRow,
     DeductionRuleRow,
+    JpkProfileRow,
     MonthStateRow,
     ObligationPaymentRow,
     PayeeAccountRow,
@@ -154,6 +156,39 @@ class PayeeAccountRepository:
         self.session.flush()
 
 
+class JpkProfileRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def get(self) -> dict[str, str]:
+        row = self.session.get(JpkProfileRow, 1)
+        return {} if row is None else {str(k): str(v) for k, v in json.loads(row.data).items()}
+
+    def save(self, values: dict[str, str]) -> None:
+        row = self.session.get(JpkProfileRow, 1) or JpkProfileRow(id=1)
+        row.data = json.dumps(values, ensure_ascii=False)
+        self.session.add(row)
+        self.session.flush()
+
+
+class AnnualContributionRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def get(self, year: int) -> tuple[Money, Money] | None:
+        row = self.session.get(AnnualContributionRow, year)
+        if row is None:
+            return None
+        return Money(row.social, Currency.PLN), Money(row.health, Currency.PLN)
+
+    def set(self, year: int, social: Money, health: Money) -> None:
+        row = self.session.get(AnnualContributionRow, year) or AnnualContributionRow(year=year)
+        row.social = social.amount
+        row.health = health.amount
+        self.session.add(row)
+        self.session.flush()
+
+
 class DeductionRuleRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -164,12 +199,20 @@ class DeductionRuleRepository:
     def notes(self) -> dict[str, str]:
         return {r.seller_nip: r.note for r in self.session.scalars(select(DeductionRuleRow))}
 
-    def set(self, seller_nip: str, percent: Decimal, note: str = "") -> None:
+    def excluded_lines(self) -> dict[str, str]:
+        """Per seller: invoice lines whose name contains this text are never deducted."""
+        rows = self.session.scalars(select(DeductionRuleRow))
+        return {r.seller_nip: r.excluded_line for r in rows if r.excluded_line}
+
+    def set(
+        self, seller_nip: str, percent: Decimal, note: str = "", excluded_line: str = ""
+    ) -> None:
         row = self.session.get(DeductionRuleRow, seller_nip) or DeductionRuleRow(
             seller_nip=seller_nip
         )
         row.percent = percent
         row.note = note.strip()
+        row.excluded_line = excluded_line.strip()
         self.session.add(row)
         self.session.flush()
 
