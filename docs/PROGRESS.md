@@ -104,3 +104,4 @@
 - Calibration: cost invoices of cash-method sellers are flagged (a good share of the real ones carry the mark); amounts are computed as before.
 - Phase 10 closed: calibration results and accepted limits recorded in the roadmap and `docs/03-calculations.md`; README updated.
 - Fix: counting by sale date alone could move a backdated invoice to the next month when the sale date was left at today; the earlier of the two dates now decides.
+- Dashboard: months not invoiced yet no longer lower the 3M/6M figures or the percentage; the card says which months are compared.

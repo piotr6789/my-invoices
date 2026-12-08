@@ -28,22 +28,16 @@ class DashboardView:
     totals: Totals
     taxes: Money
     revenue_delta: Decimal | None
+    compared: tuple[tuple[Period, Period], tuple[Period, Period]] | None
     recent: list[InvoiceRecord]
 
 
-def window_of(key: str, today: date) -> list[Period]:
-    """The months a period key stands for: the current year ("12M") or the last 3 or 6 months."""
+def window_of(key: str, last: Period) -> list[Period]:
+    """The months a period key stands for: ``last``'s year ("12M") or the 3 or 6 ending at it."""
     if key == "12M":
-        return [Period(today.year, month) for month in range(1, 13)]
+        return [Period(last.year, month) for month in range(1, 13)]
     size = int(key.rstrip("M"))
-    return [Period.of(today).add_months(-i) for i in range(size - 1, -1, -1)]
-
-
-def _previous(key: str, window: list[Period]) -> list[Period]:
-    """The window right before: last year for "Rok", the preceding N months otherwise."""
-    if key == "12M":
-        return [Period(p.year - 1, p.month) for p in window]
-    return [p.add_months(-len(window)) for p in window]
+    return [last.add_months(-i) for i in range(size - 1, -1, -1)]
 
 
 class DashboardService:
@@ -51,16 +45,30 @@ class DashboardService:
         self.session = session
         self.reports = ReportService(session, clock)
 
+    def last_invoiced(self, today: date) -> Period:
+        """The newest month with revenue. The current month, and the one just ended, are often
+        not invoiced yet; counting them as zero would distort every figure and comparison."""
+        current = Period.of(today)
+        for back in range(3):
+            period = current.add_months(-back)
+            if self.reports.month(period).revenue.amount:
+                return period
+        return current  # a longer gap is real and should show
+
     def view(self, key: str, today: date) -> DashboardView:
-        window = window_of(key, today)
+        last = self.last_invoiced(today)
+        window = window_of(key, Period.of(today) if key == "12M" else last)
         months = [self.reports.month(p) for p in window]
         totals = totals_of(months)
-        before = totals_of([self.reports.month(p) for p in _previous(key, window)])
+        # Compare only invoiced months: with the same months a year ago, or the ones just before.
+        compared = [p for p in window if p <= last] if key == "12M" else window
+        step = 12 if key == "12M" else len(window)
+        earlier = [p.add_months(-step) for p in compared]
+        now_revenue = totals_of([m for m in months if m.period in compared]).revenue
+        before = totals_of([self.reports.month(p) for p in earlier]).revenue
         delta = (
-            ((totals.revenue - before.revenue).amount / before.revenue.amount * 100).quantize(
-                Decimal("0.01")
-            )
-            if before.revenue.amount
+            ((now_revenue - before).amount / before.amount * 100).quantize(Decimal("0.01"))
+            if compared and before.amount
             else None
         )
         issued = InvoiceRepository(self.session).search()
@@ -71,5 +79,6 @@ class DashboardService:
             totals,
             totals.income_tax + totals.zus + totals.vat7,
             delta,
+            ((compared[0], compared[-1]), (earlier[0], earlier[-1])) if delta is not None else None,
             recent,
         )

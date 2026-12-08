@@ -2,7 +2,7 @@
 {% from "components/charts.html" import donut_chart, bar_chart %}
 <div class="screen">
   <div class="kpis">
-    {{ kpi("Przychód netto", view.totals.revenue|money, delta=view.revenue_delta, note="w wybranym okresie") }}
+    {{ kpi("Przychód netto", view.totals.revenue|money, delta=view.revenue_delta, note="w wybranym okresie", compared=compared) }}
     {{ kpi("Koszty netto", view.totals.costs_net|money, note="faktury z KSeF") }}
     {{ kpi("Podatki i ZUS", view.taxes|money, note="VAT-7, ryczałt, ZUS") }}
     {{ kpi("Na rękę", view.totals.profit|money, note="po podatkach i kosztach") }}
