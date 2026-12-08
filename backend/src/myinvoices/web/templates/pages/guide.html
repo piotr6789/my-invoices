@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% set key = '%d-%02d'|format(period.year, period.month) %}
+{% set period_key = key %}
+{% set back = "guide" %}
 {% block content %}
 <header class="page-header">
   <div>
@@ -77,16 +79,21 @@
       <li>Sprawdź <a href="https://e-mikrofirma.mf.gov.pl/jpk-client/status" target="_blank" rel="noopener">status wysyłki</a>, aż da się pobrać <strong>UPO</strong>. Bez UPO plik nie jest złożony.</li>
     </ol>
     <p class="muted">Poprawka po wysłaniu: „Pobierz jako korektę” i ta sama droga. Nadwyżki VAT do przeniesienia na kolejny miesiąc aplikacja jeszcze nie obsługuje.</p>
+    {% set kind = upload_kinds.JPK_UPO %}{% include "partials/upload_form.html" %}
   </section>
 
   <section class="card" aria-labelledby="h-dra">
     <h2 id="h-dra" class="card-head">6. ZUS DRA (do {{ early|date }})</h2>
+    <p>DRA to comiesięczna deklaracja „tyle składek należy się za ten miesiąc”. Wypełniasz ją i wysyłasz w całości w serwisie ZUS; sam przelew to osobna czynność (krok 7).</p>
     <ol class="steps">
-      <li>Zaloguj się do <a href="https://www.zus.pl/portal/logowanie.npi" target="_blank" rel="noopener">eZUS</a> i przygotuj deklarację ZUS DRA za {{ period.label_pl }}. Opłacasz składki tylko za siebie, więc <strong>wystarczy sam formularz DRA</strong>: nie dołączasz raportów imiennych (RCA, RSA), które służą do wykazywania innych ubezpieczonych osób, np. pracowników. Wyjątek: za miesiąc wakacji składkowych raporty są potrzebne.</li>
-      <li>Porównaj kwoty składek z widokiem Miesiąc. Jeśli się różnią, ustal dlaczego przed wysłaniem.</li>
-      <li>Wyślij i sprawdź, że dokument został przyjęty. Zapisz potwierdzenie.</li>
+      <li>Zaloguj się do <a href="https://www.zus.pl/portal/logowanie.npi" target="_blank" rel="noopener">eZUS</a> i otwórz zakładkę <strong>ePłatnik</strong>. Jeśli jej nie widać, włącz ją w ustawieniach profilu.</li>
+      <li>Wybierz <strong>Dodaj dokument → ZUS DRA</strong> i przejdź do kreatora. Okres: {{ period.label_pl }}.</li>
+      <li>Zaznacz <strong>Płatnik opłaca składki wyłącznie za siebie</strong>. Wtedy wystarczy sam formularz DRA: nie dołączasz raportów imiennych (RCA, RSA), które służą do wykazywania innych ubezpieczonych osób, np. pracowników. Wyjątek: za miesiąc wakacji składkowych raporty są potrzebne.</li>
+      <li>Kliknij <strong>Wylicz</strong> i porównaj kwoty z widokiem <a href="/month?period={{ key }}">Miesiąc</a>. Jeśli się różnią, ustal dlaczego przed wysłaniem.</li>
+      <li>Podpisz (np. profilem zaufanym) i wyślij. Poczekaj, aż dokument zostanie przyjęty, i pobierz potwierdzenie.</li>
     </ol>
-    <p class="muted">DRA nie powstaje w tej aplikacji.</p>
+    <p class="muted">Nazwy przycisków w eZUS mogą się trochę różnić. DRA nie powstaje w tej aplikacji.</p>
+    {% set kind = upload_kinds.DRA %}{% include "partials/upload_form.html" %}
   </section>
 
   <section class="card" aria-labelledby="h-pay">
@@ -96,15 +103,16 @@
       <li><strong>ZUS</strong> (do {{ early|date }}): zwykły przelew na Twój numer rachunku składkowego.</li>
       <li><strong>Ryczałt</strong> (do {{ early|date }}): przelew podatkowy na mikrorachunek, symbol PPE, okres {{ '%02dM%02d'|format(period.year % 100, period.month) }}.</li>
       <li><strong>VAT</strong> (do {{ late|date }}): przelew podatkowy na mikrorachunek, symbol VAT-7, okres {{ '%02dM%02d'|format(period.year % 100, period.month) }}.</li>
-      <li>Po każdym przelewie kliknij <strong>Oznacz jako opłacone</strong>.</li>
+      <li>Po każdym przelewie kliknij <strong>Oznacz jako opłacone</strong>. Potwierdzenia z banku możesz dodać niżej (opcjonalnie).</li>
     </ol>
+    {% set kind = upload_kinds.PAYMENT %}{% include "partials/upload_form.html" %}
   </section>
 
   <section class="card" aria-labelledby="h-archive">
     <h2 id="h-archive" class="card-head">8. Archiwum</h2>
     <ol class="steps">
-      <li>Załóż folder miesiąca i włóż do niego: PDF i UPO faktur, plik JPK_V7M i jego UPO, potwierdzenie DRA, potwierdzenia przelewów.</li>
-      <li>Skopiuj folder oraz najnowszą kopię bazy (katalog <code>data/backups</code>) poza ten komputer.</li>
+      <li>Otwórz <a href="/archive?period={{ key }}">Archiwum: {{ period.label_pl }}</a>. Faktury z UPO, koszty, pobrany plik JPK_V7M i kopia bazy są tam już same; brakować mogą tylko pliki dodawane w krokach 5–7.</li>
+      <li>Kliknij <strong>Pobierz całość (ZIP)</strong> i skopiuj plik poza ten komputer.</li>
       <li>Dokumenty przechowuj co najmniej 5 lat od końca roku, w którym minął termin płatności podatku.</li>
     </ol>
   </section>

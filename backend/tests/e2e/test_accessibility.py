@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 pytestmark = pytest.mark.e2e
 
 PAGES = ["/", "/invoices", "/invoices/new", "/costs", "/contractors", "/month", "/reports",
-         "/settings", "/settings/taxes"]  # fmt: skip
+         "/settings", "/settings/taxes", "/settings/guide", "/archive"]  # fmt: skip
 SERIOUS = {"serious", "critical"}
 
 

@@ -9,12 +9,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from myinvoices.db.repositories import InvoiceRecord, InvoiceRepository
+from myinvoices.db.repositories import InvoiceRecord
 from myinvoices.domain.period import Period
 from myinvoices.domain.vat import VAT_RATES
-from myinvoices.integrations.ksef.qr import verification_url
-from myinvoices.pdf.invoice_pdf import render_invoice_pdf
 from myinvoices.services.errors import ServiceError
+from myinvoices.services.invoice_documents import invoice_pdf as render_document
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
 from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.settings import SettingsService
@@ -294,15 +293,8 @@ def invoice_pdf(request: Request, session: DbSession, invoice_id: int) -> Respon
             "Szkic nie ma jeszcze numeru: wystaw fakturę, aby pobrać PDF", status_code=409
         )
     filename = f"Faktura-{str(invoice.number).replace('/', '-')}.pdf"
-    environment = request.app.state.settings.ksef_env
-    xml = InvoiceRepository(session).ksef_xml(invoice_id)
-    qr_payload = None
-    if record.ksef.state == "accepted" and environment != "fake" and xml and invoice.seller:
-        qr_payload = verification_url(
-            environment, invoice.seller.nip.digits, invoice.issue_date, xml
-        )
     return Response(
-        render_invoice_pdf(invoice, qr_payload=qr_payload),
+        render_document(session, record, request.app.state.settings.ksef_env),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )

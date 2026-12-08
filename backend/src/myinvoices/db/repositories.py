@@ -599,6 +599,12 @@ class CostRepository:
         )
         return None if row is None else _cost_from_row(row)
 
+    def xml(self, ksef_number: str) -> bytes | None:
+        """The original document as KSeF delivered it."""
+        return self.session.scalar(
+            select(CostInvoiceRow.xml).where(CostInvoiceRow.ksef_number == ksef_number)
+        )
+
     def set_deduction(self, ksef_number: str, percent: Decimal | None) -> bool:
         """Set (or with None clear) the VAT deduction override of one invoice; False if unknown."""
         row = self.session.scalar(

@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse
 
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import due_date
+from myinvoices.services.archive import UploadKind
 from myinvoices.web.deps import Today
 from myinvoices.web.render import render
 
@@ -28,4 +29,5 @@ def guide(request: Request, today: Today, period: OptionalPeriod = "") -> HTMLRe
         period=chosen,
         early=due_date(chosen, 20),
         late=due_date(chosen, 25),
+        upload_kinds=UploadKind,
     )
