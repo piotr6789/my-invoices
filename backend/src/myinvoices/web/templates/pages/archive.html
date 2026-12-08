@@ -16,6 +16,7 @@
 <div class="screen">
   {% for error in errors %}<div class="notice" role="alert">{{ error }}</div>{% endfor %}
   {% for problem in problems %}<div class="notice" role="status">{{ problem }}</div>{% endfor %}
+  {% if closing %}{% include "partials/closing.html" %}{% endif %}
 
   <section class="card" aria-labelledby="h-import">
     <div class="card-head"><h2 id="h-import">Dodaj plik spoza aplikacji</h2></div>

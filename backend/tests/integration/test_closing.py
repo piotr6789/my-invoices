@@ -71,6 +71,7 @@ def test_the_month_closes_when_every_step_is_done(december: TestClient) -> None:
     assert 'data-closed="yes"' in html
     assert "Miesiąc rozliczony" in html
     assert "Miesiąc rozliczony" in december.get("/settings/guide?period=2026-12").text
+    assert "Miesiąc rozliczony" in december.get("/archive?period=2026-12").text
 
 
 def test_a_new_booking_asks_for_a_corrected_jpk(december: TestClient) -> None:
