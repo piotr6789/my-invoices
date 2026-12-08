@@ -167,7 +167,7 @@ Gated on Phase 10 (calibration) and the owner's explicit go-ahead:
 The inFakt comparison on the month screen stays as the working tool. Rules and their confidence are
 in `docs/03-calculations.md`.
 - [x] Rounding, deduction percentages, due dates and holidays, ZUS schedule and month-boundary rules
-      reviewed; a sales invoice now counts in the month of its sale date
+      reviewed; a sales invoice now counts in the month of the earlier of its sale and issue dates
 - [x] Compare several real months against inFakt (ryczałt: 30 of 30 months to the grosz; VAT-7: June 2026 to the grosz, other months differ only by explained items)
 - [x] Lump-sum revenue threshold tracker for contribution brackets (yearly report card, 2026 rules)
 - [x] Add regression tests for every rule changed (income tax like inFakt, seller deduction rules, calibrated month)
@@ -178,8 +178,8 @@ in `docs/03-calculations.md`.
       reproduce every month to the grosz (golden tests on synthetic look-alikes, real data stays in `data/`)
 
 Known limits, accepted: VAT refunds, exempt and foreign sales are not supported; the payment date of
-cash-method purchases is not tracked; an invoice issued in a month before its sale is counted by the
-sale date also for income tax. Some rules rest on secondary sources and are tagged so.
+cash-method purchases is not tracked; VAT of an invoice issued in a month before its sale is counted
+in the issue month. Some rules rest on secondary sources and are tagged so.
 
 ## Phase 11 — Tax-change watcher (owner idea, after calibration)
 An agent behind a button: reads current tax and social-security news, analyses the owner's documents

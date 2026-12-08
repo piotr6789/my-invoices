@@ -22,7 +22,7 @@ Code: `backend/src/myinvoices/domain/` (pure, no I/O). Tests: `backend/tests/uni
 | A line needs a name, a positive quantity and a non-negative price | design |
 | An issued invoice is immutable; a number from another month is rejected | design |
 | Payment due date = issue date + payment term (default 14 days, as in the reference invoice) | verified against the owner's sample |
-| The accounting month of a sales invoice is the month of its **sale date** (VAT: performance of the service, art. 19a; lump-sum revenue: performance, at the latest the invoice date, art. 14 of the PIT act). Not covered: an invoice issued in an earlier month than the sale, where income tax would follow the issue date | changed 2026-12-08; secondary sources, none of the 51 past invoices had the two dates in different months |
+| The accounting month of a sales invoice is the month of the **earlier of the sale and issue dates** (revenue arises when the service is performed, at the latest when invoiced; VAT at performance, art. 19a). Not covered: VAT of an invoice issued in a month before the sale | changed 2026-12-08; secondary sources; no past invoice moves |
 | Amount in words follows Polish grammar (`tysiąc`, `dwa tysiące`, `pięć tysięcy`, ...) and ends with `PLN gr/100` | verified against the owner's sample |
 
 ## Numbering (`numbering.py`)

@@ -153,6 +153,9 @@ on the owner's machine (never in the repo). Nothing below contains real names, N
 ## Open technical questions
 - The exact status codes for rejected invoices must be read from the live spec when the send flow is built.
 - Whether the sales invoice date `P_1` should be the last day of the sale month (the owner issues on that day).
+- A `P_1` earlier than the day of sending makes the invoice an offline24 one (art. 106nda ust. 16), to be
+  sent by the next working day; the app does not produce the offline QR code (secondary sources,
+  2026-12-08).
 - Behaviour during KSeF downtime (offline mode is out of scope for now).
 - Token permissions needed: `InvoiceRead` (purchase invoices) and `InvoiceWrite` (sending).
 
