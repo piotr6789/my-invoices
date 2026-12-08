@@ -18,9 +18,12 @@ from myinvoices.domain.money import Currency, Money
 from myinvoices.domain.month import MonthStatus
 from myinvoices.domain.period import Period
 from myinvoices.domain.tax import ObligationKind, ZusEntry
+from myinvoices.integrations.ksef.fake import FakeKsefClient
 from myinvoices.services.cost_deduction import CostDeductionService
 from myinvoices.services.errors import ServiceError
 from myinvoices.services.invoicing import InvoiceInput, InvoicingService, LineInput
+from myinvoices.services.jpk import JpkService
+from myinvoices.services.ksef_send import KsefSendService
 from myinvoices.services.month import MonthService
 from myinvoices.services.settings import SettingsService
 from tests.integration.test_services import SELLER, valid_nip
@@ -356,3 +359,41 @@ def test_an_invoice_belongs_to_the_month_of_the_sale_not_of_the_paper(
     assert len(months.overview(Period(2026, 12)).invoices) == 1
     assert months.overview(Period(2027, 1)).invoices == []
     assert service.months_with_invoices() == [Period(2027, 1)]
+
+
+def test_a_vat_surplus_moves_to_the_next_month(db_session: Session, world: dict[str, int]) -> None:
+    october, november = Period(2026, 10), Period(2026, 11)
+    issue(db_session, world["acme"], date(2026, 10, 31), [line("Work", "10", "100.00")])  # VAT 230
+    issue(db_session, world["acme"], date(2026, 11, 30), [line("Work", "10", "100.00")])
+    months = MonthService(db_session, clock)
+    cost = CostInvoice(
+        "BIG",
+        "Seller",
+        "1",
+        date(2026, 10, 5),
+        Money(Decimal("2000.00"), Currency.PLN),
+        Money(Decimal("460.00"), Currency.PLN),
+        acquired_on=date(2026, 10, 5),
+    )
+    CostRepository(db_session).add_if_new(cost, b"<x/>", clock())
+    for period in (october, november):
+        months.complete(period)
+    months.book(november)  # booked before October: nothing to carry yet
+    first = months.book(october).revision
+    assert first.obligation(ObligationKind.VAT7).amount.amount == Decimal("-230")
+    assert months.overview(november).status is MonthStatus.NEEDS_REBOOKING
+    second = months.book(november).revision.obligation(ObligationKind.VAT7)
+    assert second.amount.amount == Decimal("0")
+    assert [p.amount.amount for p in second.parts] == [Decimal("230")]
+    sender = KsefSendService(db_session, FakeKsefClient(clock), clock)
+    for record in months.overview(november).invoices:
+        sender.send(record.id)  # the VAT file wants KSeF numbers
+    summary = JpkService(db_session, clock).vat_summary(november)
+    assert summary.fields[39] == 230
+    assert summary.fields[48] == 230
+    assert summary.to_pay == 0
+    jpk = JpkService(db_session, clock)
+    from tests.integration.test_jpk import PROFILE  # it imports from this module
+
+    jpk.save_profile(PROFILE)
+    assert b"P_39>230<" in jpk.v7m(november).content  # building validates against the XSD

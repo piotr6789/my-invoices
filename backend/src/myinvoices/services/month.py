@@ -152,8 +152,18 @@ class MonthService:
             verified=False,
         )
 
-    def engine(self) -> LumpSumTaxEngine:
-        return LumpSumTaxEngine(self.rules(), self.accounts.all())
+    def vat_carried(self, period: Period) -> Money:
+        """Input VAT surplus the previous month's latest booking passes on to ``period``."""
+        history = self.bookings.history(period.previous)
+        if history:
+            balance = history[-1].obligation(ObligationKind.VAT7).amount
+            if balance.amount < 0:
+                return balance * -1
+        return Money.zero(Currency.PLN)
+
+    def engine(self, period: Period) -> LumpSumTaxEngine:
+        rules = replace(self.rules(), vat_carried_forward=self.vat_carried(period))
+        return LumpSumTaxEngine(rules, self.accounts.all())
 
     # -- inputs --------------------------------------------------------------------------------
     def _cost_lines(self, period: Period) -> list[CostLine]:
@@ -201,6 +211,7 @@ class MonthService:
             history=history,
             invoices=self._domain(issued),
             costs=[c.cost for c in costs],
+            carried=self.vat_carried(period),
         )
 
     # -- reading -------------------------------------------------------------------------------
@@ -220,7 +231,9 @@ class MonthService:
         preview: list[ObligationView] = []
         changes: tuple[ObligationChange, ...] = ()
         if issued:
-            computed = self.engine().compute(period, self._domain(issued), [c.cost for c in costs])
+            computed = self.engine(period).compute(
+                period, self._domain(issued), [c.cost for c in costs]
+            )
             preview = view(computed)
             if revision is not None and status is MonthStatus.NEEDS_REBOOKING:
                 fresh = BookingRevision(
@@ -288,9 +301,10 @@ class MonthService:
                 period,
                 self._domain(issued),
                 [c.cost for c in costs],
-                self.engine(),
+                self.engine(period),
                 history,
                 self.clock(),
+                self.vat_carried(period),
             )
         except (MonthError, BookingError) as error:
             raise ServiceError(_translate(str(error))) from error
@@ -320,7 +334,11 @@ class MonthService:
         issued, _ = self._in_period(period)
         costs = self._cost_lines(period)
         return needs_rebooking(
-            period, self.bookings.history(period), self._domain(issued), [c.cost for c in costs]
+            period,
+            self.bookings.history(period),
+            self._domain(issued),
+            [c.cost for c in costs],
+            self.vat_carried(period),
         )
 
 

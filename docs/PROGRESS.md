@@ -100,3 +100,4 @@
 - The archive page shows the same closing checklist, so a completed month is marked there too.
 - Fix: notices were flex containers, so bold words and links fell into separate columns; the KSeF note in the settings also still claimed nothing is ever sent.
 - Calibration: a sales invoice counts in the month of its sale date, not of its issue date (no past invoice moves).
+- Calibration: a VAT surplus is carried to the next month (engine, re-booking flag, JPK `P_39`), replacing the earlier decision to leave it out.

@@ -94,7 +94,7 @@
   {% endif %}
 
   {% for v in (o.obligations or o.preview) if v.obligation.kind.value == "vat7" and v.obligation.amount.amount < 0 %}
-  <div class="notice" role="alert">Nadwyżka VAT naliczonego nad należnym: {{ (v.obligation.amount * -1)|money }}. Aplikacja nie przenosi jej na kolejny miesiąc i pokazuje 0 do zapłaty. Zdecyduj z księgową, czy przenieść nadwyżkę, czy wnioskować o zwrot.</div>
+  <div class="notice" role="alert">Nadwyżka VAT naliczonego nad należnym: {{ (v.obligation.amount * -1)|money }}. Po zaksięgowaniu aplikacja przeniesie ją na następny miesiąc. Zwrotu na rachunek aplikacja nie obsługuje: jeśli wolisz zwrot, ustal to z księgową lub księgowym przed wysłaniem JPK.</div>
   {% endfor %}
 
   {% if o.obligations %}
