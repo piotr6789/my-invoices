@@ -102,3 +102,4 @@
 - Calibration: a sales invoice counts in the month of its sale date, not of its issue date (no past invoice moves).
 - Calibration: a VAT surplus is carried to the next month (engine, re-booking flag, JPK `P_39`), replacing the earlier decision to leave it out.
 - Calibration: cost invoices of cash-method sellers are flagged (a good share of the real ones carry the mark); amounts are computed as before.
+- Phase 10 closed: calibration results and accepted limits recorded in the roadmap and `docs/03-calculations.md`; README updated.
