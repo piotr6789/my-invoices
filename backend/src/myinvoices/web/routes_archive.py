@@ -82,6 +82,7 @@ def _page(
         location=f"data/{request.app.state.settings.archive_dir.name}/"
         f"{period.year:04d}/{period.month:02d}",
         kinds=list(UploadKind),
+        closing=closing_of(request, session, now, period),
         problems=problems,
         errors=errors or [],
     )
