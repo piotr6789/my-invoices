@@ -98,6 +98,17 @@
   {% if o.obligations %}
   <section aria-labelledby="h-obl">
     <div class="card-head"><h2 id="h-obl">Do zapłaty</h2><span class="muted">Szacunek do własnej kontroli, nie porada podatkowa</span></div>
+    <div class="card obligations-total">
+      <div>
+        <span class="obligation-type">Razem do przelania</span>
+        <strong class="obligation-amount num">{{ o.total_due|money }}</strong>
+      </div>
+      {% set paid = o.obligations|selectattr("paid_at")|list|length %}
+      <dl class="obligation-meta">
+        <div><dt>Pozostało do zapłaty</dt><dd class="num">{{ o.left_to_pay|money }}</dd></div>
+        <div><dt>Opłacone</dt><dd class="num">{{ paid }} z {{ o.obligations|length }}</dd></div>
+      </dl>
+    </div>
     <div class="obligations">
       {% for v in o.obligations %}{% set ob = v.obligation %}{% set t = titles[ob.kind] %}
       <article class="card obligation">
