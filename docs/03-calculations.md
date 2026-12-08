@@ -35,6 +35,7 @@ Code: `backend/src/myinvoices/domain/` (pure, no I/O). Tests: `backend/tests/uni
 | Rule | Confidence |
 |---|---|
 | Identity is the KSeF number; fetching twice never duplicates | design |
+| A seller's cash method (`P_16` = 1) is flagged on the month and cost screens; VAT is deductible no earlier than the month of payment (art. 86 ust. 10e), which the app does not track, so the amount is not moved | flag only (2026-12-08); secondary sources |
 | The accounting month is the month of the issue date (receipt date may be the right one for VAT deduction) | unverified |
 
 ## Tax engine (`tax.py`) — sample rules

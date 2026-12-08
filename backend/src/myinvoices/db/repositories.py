@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -510,6 +511,14 @@ class CostRecord:
     first_seen_at: datetime
     included_in_revision: int | None
     deduction_override: Decimal | None = None
+
+    @property
+    def cash_method(self) -> bool:
+        """The seller settles VAT on payment (FA ``P_16`` = 1, "metoda kasowa")."""
+        return _CASH_METHOD.search(self.xml) is not None
+
+
+_CASH_METHOD = re.compile(rb"<(?:[\w.-]+:)?P_16>\s*1\s*</")
 
 
 def _cost_from_row(row: CostInvoiceRow) -> CostRecord:

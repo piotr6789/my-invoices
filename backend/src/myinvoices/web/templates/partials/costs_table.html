@@ -6,7 +6,7 @@
     <tbody>
       {% for r in items %}{% set c = r.cost %}
       <tr{% if new_numbers and c.ksef_number in new_numbers %} class="row-new"{% endif %}>
-        <td><div class="cell-main">{{ c.seller_name }}</div><div class="cell-sub">{% for g in c.groups %}{{ g.label }}{% if not loop.last %} · {% endif %}{% endfor %}</div></td>
+        <td><div class="cell-main">{{ c.seller_name }}</div><div class="cell-sub">{% for g in c.groups %}{{ g.label }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% if r.cash_method %}<span class="pill pill--warn" title="Sprzedawca rozlicza VAT kasowo: odliczysz go najwcześniej w miesiącu zapłaty">metoda kasowa</span>{% endif %}</td>
         <td>{{ c.number }}<div class="cell-sub">KSeF …{{ c.ksef_number[-7:] }}</div></td>
         <td class="num">{{ c.acquired_on|date }}<div class="cell-sub">wystawiona {{ c.issue_date|date }}</div></td>
         <td class="num-col num">{{ c.net|money }}</td>
