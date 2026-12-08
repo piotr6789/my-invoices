@@ -15,7 +15,9 @@ from myinvoices.services.archive import (
     ArchiveService,
     UploadKind,
 )
+from myinvoices.services.closing import Closing, ClosingService
 from myinvoices.services.errors import ServiceError
+from myinvoices.services.month import MonthService
 from myinvoices.web.deps import DbSession, Now, Today
 from myinvoices.web.render import render
 
@@ -41,6 +43,17 @@ def archive_service(request: Request, session: DbSession, now: Now) -> ArchiveSe
         request.app.state.ksef_client,
         settings.ksef_env,
     )
+
+
+def closing_of(request: Request, session: DbSession, now: Now, period: Period) -> Closing | None:
+    """The checklist of a month settled here that has already started, else None."""
+    first = Period.parse(request.app.state.settings.first_month)
+    if not first <= period <= Period.of(now.date()):
+        return None
+    service = ClosingService(
+        MonthService(session, lambda: now), archive_service(request, session, now)
+    )
+    return service.check(period)
 
 
 def _page(

@@ -61,7 +61,7 @@ def test_accepted_invoices_are_archived_with_their_receipts(
 def test_imported_files_get_a_safe_name_and_only_they_can_be_removed(tmp_path: Path) -> None:
     archive = Archive(tmp_path)
     name = archive.add_upload(OCTOBER, UploadKind.DRA, "..\\..\\Zażółć łódź.PDF", b"x", NOW)
-    assert name == "DRA_20261105-100000_Zazolc-lodz.pdf"
+    assert name == "DRA_20261105-110000_Zazolc-lodz.pdf"  # Polish time
     archive.add_missing(OCTOBER, "koszty", "cost.xml", b"<x/>")
     with pytest.raises(ServiceError):
         archive.remove_upload(OCTOBER, "koszty/cost.xml")

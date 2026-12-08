@@ -157,13 +157,22 @@
 .obligations-total > div { display: grid; gap: var(--space-1); }
 .obligations-total dl { min-width: min(18rem, 100%); }
 
+/* The month's checklist. */
+.closing[data-closed="yes"] { border-color: var(--gain); }
+.checklist { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.checklist li { display: flex; gap: var(--space-3); }
+.check-mark { width: 1.25rem; flex: none; text-align: center; font-weight: 800; color: var(--warn); }
+.checklist li[data-done="yes"] .check-mark { color: var(--gain); }
+.checklist a { text-decoration: underline; }
+.closing .muted { margin-top: var(--space-3); }
+
 /* Month-closing instructions: readable line length, numbered steps. */
 .guide { max-width: 52rem; }
 .guide .steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; line-height: 1.6; }
 .guide ol.steps { list-style: decimal; }
 .guide ul.steps { list-style: disc; }
 .guide .muted { margin-top: var(--space-3); }
-.guide li a, .guide p a { text-decoration: underline; } /* not told apart by colour alone */
+.guide li a, .guide p a, .guide .notice a { text-decoration: underline; } /* not told apart by colour alone */
 
 /* Archive: one import per row, files with their size and an optional remove button. */
 .upload { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
