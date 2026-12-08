@@ -40,7 +40,8 @@ to a third party and are not pleasant to use. This project is built around three
 - **KSeF**: sending with an explicit confirmation per invoice, status and UPO, fetching cost invoices
   on start and on demand, certificate or token login.
 - **Month closing**: booking with immutable revisions and a diff, VAT deduction per seller or
-  invoice, ZUS, lump-sum tax and VAT-7 with due dates, accounts and **the total to transfer**.
+  invoice, ZUS, lump-sum tax and VAT-7 (surplus carried forward) with due dates, accounts and **the
+  total to transfer**; cost invoices of cash-method sellers are flagged.
 - **Filing helpers**: JPK_V7M, JPK_EWP and JPK_FA files, annual settlement figures, and a step-by-step
   guide for the current month. Filing itself (tax office, ZUS) stays manual.
 - **Document archive**: `data/archive/<year>/<month>/` is filled automatically (invoices, XML, UPO,
@@ -78,7 +79,7 @@ previous accounting service; production sending to KSeF is enabled, one confirme
 | 7. Monitoring | Metrics, Web Vitals and logs, monitored by the central hub [`my-monitoring`](https://github.com/piotr6789/my-monitoring) (Prometheus, Grafana, Loki, alert rules) | Done |
 | 8. Polish and hardening | CSP, backups, Playwright + axe tests, PDF and CSV exports | Done |
 | 9. Cutover and publication | Public repository, history audit, comparison with the previous system, archive and closing checklist | In progress: first own month |
-| 10. Tax policy calibration | Rounding, deduction percentages and lump-sum tax matched against past months | Mostly done; some rules still `unverified` |
+| 10. Tax policy calibration | Rounding, deductions, month rules and lump-sum tax matched against past months; VAT carry-over | Done |
 
 Full roadmap with checkboxes: [`docs/10-roadmap.md`](docs/10-roadmap.md). Tax figures are estimates
 while rules in [`docs/03-calculations.md`](docs/03-calculations.md) are tagged `unverified`.
