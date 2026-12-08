@@ -19,7 +19,7 @@ OptionalPeriod = Annotated[str, Query(pattern=r"^(\d{4}-(0[1-9]|1[0-2]))?$")]
 
 @router.get("/settings/guide", response_class=HTMLResponse)
 def guide(request: Request, today: Today, period: OptionalPeriod = "") -> HTMLResponse:
-    chosen = Period.parse(period) if period else Period.of(today).previous
+    chosen = Period.parse(period) if period else Period.of(today)
     return render(
         request,
         "pages/guide.html",

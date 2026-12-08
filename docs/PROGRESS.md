@@ -91,3 +91,4 @@
 - An invoice rejected by KSeF can be reopened, fixed and issued again, keeping its number or taking the next one.
 - An issued invoice that has not been sent can be taken back to a draft (owner request); anything KSeF may have stays immutable.
 - Challenge: the app showed times one hour behind, because the container runs in UTC and "system local time" meant UTC. The app now works in `Europe/Warsaw` (`localtime.py`); the database stays in UTC.
+- The month-closing instructions open on the current month (the owner takes over from inFakt with December 2026) and explain in plain words why a payer insuring only themselves files DRA alone.
